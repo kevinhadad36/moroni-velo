@@ -71,6 +71,7 @@ export function miroir(renderer,scene,camera,y,cacher,echelle=.4,portee=420){
   // plan de coupe oblique : rien de ce qui est sous l'eau ou sous la route n'apparaît
   pl.set(up.set(0,1,0),-(y-.03)).applyMatrix4(mc.matrixWorldInverse);clip.set(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant);const P=mc.projectionMatrix.elements;qv.set((Math.sign(clip.x)+P[8])/P[0],(Math.sign(clip.y)+P[9])/P[5],-1,(1+P[10])/P[14]);clip.multiplyScalar(2/clip.dot(qv));P[2]=clip.x;P[6]=clip.y;P[10]=clip.z+1;P[14]=clip.w;
   const v=cacher.map(o=>o.visible);for(const o of cacher)o.visible=false;const au=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;FXU.refOn.value=0;
+  FXU.ref.value=null; // une texture ne peut pas être lue pendant qu'on dessine dedans : sinon la carte graphique saute la route et les murs
   renderer.setRenderTarget(mrt);renderer.clear();renderer.render(scene,mc);renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=au;cacher.forEach((o,i)=>o.visible=v[i]);
   FXU.ref.value=mrt.texture;FXU.refY.value=y;FXU.refOn.value=1}
 
