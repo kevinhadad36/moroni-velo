@@ -67,6 +67,13 @@ body.bande #guide{top:calc(58px + env(safe-area-inset-top,0px))}
 .ecop-in-nom{font:600 16px Figtree,sans-serif;padding:12px;border-radius:10px;border:2px solid #ffffff40;background:#0c1d24;color:var(--ink)}
 @media (pointer:coarse){#act{bottom:calc(210px + var(--safe-b));padding:18px 28px;font-size:18px}#guide{top:auto;bottom:calc(270px + var(--safe-b));max-width:86vw}#eco span,#eco button{font-size:13px;padding:5px 10px}}
 @media(max-width:700px){#guide{max-width:88vw;font-size:13px}}
+#fxp{position:fixed;right:0;top:0;bottom:0;z-index:6;width:min(100%,400px);padding:12px;pointer-events:none;display:flex}
+.fxp-in{pointer-events:auto;flex:1;overflow:auto;background:#14252ef2;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:9px;box-shadow:0 10px 40px #0008}
+.fxp-in h3{margin:6px 0 0;font-size:16px}.fxp-fps{margin:0;color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+.fxp-in button{font:700 14px Figtree,sans-serif;color:var(--ink);background:#ffffff1c;border:0;border-radius:10px;padding:9px 11px;min-height:40px;cursor:pointer}.fxp-in button.on{background:var(--gold);color:#1c2a30}
+.fxp-row{display:flex;gap:6px;flex-wrap:wrap}.fxp-list{display:flex;flex-direction:column;gap:4px}.fxp-it{display:flex;gap:10px;align-items:flex-start;background:#ffffff0d;border-radius:10px;padding:8px 10px;cursor:pointer}
+.fxp-it input{width:20px;height:20px;margin-top:2px;accent-color:#f3c659;flex:none}.fxp-it span{display:flex;flex-direction:column}.fxp-it small{opacity:.75;font-size:13px}
+body.bande #fxp{top:44px}
 </style>
 </head>
 <body>
@@ -80,10 +87,11 @@ body.bande #guide{top:calc(58px + env(safe-area-inset-top,0px))}
 <div class="hud" id="stick"><i></i></div><button class="hud" id="brake">Frein</button>
 <div id="toast" role="status"></div>
 <div id="bande" role="status" hidden></div>
+<div id="fxp" role="dialog" aria-modal="true" aria-label="Effets visuels" hidden></div>
 <div id="ecop" role="dialog" aria-modal="true" hidden></div>
 <div id="lieu" role="dialog" aria-modal="true" aria-label="Lieu des prières" hidden></div>
 <div id="priere" role="alert" hidden><div><h2 id="pr-t"></h2><p id="pr-m"></p><p>Le jeu reprendra tout seul, à l’endroit où tu étais.</p></div></div>
-<div id="map" hidden><canvas id="big"></canvas><div id="side"><h2>Où veux-tu aller ?</h2><p>Choisis un lieu, ou touche n’importe quel point de la carte.</p><div id="list"></div><div id="foot"><button id="prlieu">Lieu des prières</button><button id="snd">Son activé</button><button id="close">Reprendre la balade</button></div><small>Carte © les contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relief : Terrain Tiles (Mapzen, SRTM). Photo aérienne 2017 : projet AMCC (Union européenne), <a href="https://openaerialmap.org/" target="_blank" rel="noopener">OpenAerialMap</a>, CC-BY 4.0. Bâtiments complétés : Overture Maps (Google Open Buildings, Microsoft), ODbL/CC-BY.</small></div></div>
+<div id="map" hidden><canvas id="big"></canvas><div id="side"><h2>Où veux-tu aller ?</h2><p>Choisis un lieu, ou touche n’importe quel point de la carte.</p><div id="list"></div><div id="foot"><button id="fxb">Effets visuels (P)</button><button id="prlieu">Lieu des prières</button><button id="snd">Son activé</button><button id="close">Reprendre la balade</button></div><small>Carte © les contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relief : Terrain Tiles (Mapzen, SRTM). Photo aérienne 2017 : projet AMCC (Union européenne), <a href="https://openaerialmap.org/" target="_blank" rel="noopener">OpenAerialMap</a>, CC-BY 4.0. Bâtiments complétés : Overture Maps (Google Open Buildings, Microsoft), ODbL/CC-BY.</small></div></div>
 <script type="module" src="./jeu.js"></script>
 </body>
 </html>
