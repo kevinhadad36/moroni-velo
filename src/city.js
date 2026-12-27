@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,Hash,lerp} from './util.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
+import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
 export const U={wave:{value:0},time:{value:0},noise:{value:null}};
 export const CH=300;
 export const buildings=new Hash(32),roadHash=new Hash(48);
@@ -9,11 +10,11 @@ const c3=h=>{const c=new THREE.Color(h);return[c.r*255,c.g*255,c.b*255]};
 export function initMats(){
   U.noise.value=noiseTex();
   const m=mats.wall=new THREE.MeshLambertMaterial({vertexColors:true});const arr={value:facadeArray()};
-  m.onBeforeCompile=s=>{s.uniforms.uWave=U.wave;s.uniforms.uArr=arr;
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aU;attribute vec4 aS;varying vec3 vU;varying vec3 vS;uniform float uWave;')
-     .replace('#include <begin_vertex>','vec3 transformed=position;float gr=clamp((uWave-length(position.xz))/260.,0.,1.);gr=1.-(1.-gr)*(1.-gr);transformed.y=mix(aU.w,position.y,gr);vU=aU.xyz;vS=aS.xyz;');
+  m.onBeforeCompile=s=>{s.uniforms.uWave=U.wave;s.uniforms.uArr=arr;orthoUniforms(s);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aU;attribute vec4 aS;varying vec3 vU;varying vec3 vS;varying vec2 vW;uniform float uWave;')
+     .replace('#include <begin_vertex>','vec3 transformed=position;vW=position.xz;float gr=clamp((uWave-length(position.xz))/260.,0.,1.);gr=1.-(1.-gr)*(1.-gr);transformed.y=mix(aU.w,position.y,gr);vU=aU.xyz;vS=aS.xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-uniform highp sampler2DArray uArr;varying vec3 vU;varying vec3 vS;
+uniform highp sampler2DArray uArr;varying vec3 vU;varying vec3 vS;varying vec2 vW;${ORTHO_GLSL}
 float h1(vec3 p){p=fract(p*vec3(.1031,.1137,.0973));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}`)
      .replace('#include <map_fragment>',`
 float st=floor(vS.x+.5),sd=floor(vS.y+.5),lv=floor(vS.z+.5);float L=0.;vec2 q;
@@ -35,21 +36,25 @@ else{
 }
 vec4 tx=textureGrad(uArr,vec3(q,L),dFdx(vU.xy)/3.2,dFdy(vU.xy)/3.2);
 diffuseColor.rgb=mix(tx.rgb,tx.rgb*vColor,tx.a);
-if(st<9.5&&vU.y>=0.)diffuseColor.rgb*=.72+.28*smoothstep(0.,1.6,vU.y);`).replace('#include <color_fragment>','');};
+if(st<9.5&&vU.y>=0.)diffuseColor.rgb*=.72+.28*smoothstep(0.,1.6,vU.y);
+if(st>9.5&&st<11.5){vec4 o=orthoAt(vW);float lu=dot(tx.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,o.rgb*(.62+.75*lu),o.a*.9);}`).replace('#include <color_fragment>','');};
   const g=mats.ground=new THREE.MeshLambertMaterial({vertexColors:true});
-  g.onBeforeCompile=s=>{s.uniforms.uN=U.noise;
+  g.onBeforeCompile=s=>{s.uniforms.uN=U.noise;orthoUniforms(s);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;')
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;'+ORTHO_GLSL)
      .replace('#include <color_fragment>',`float n1=texture2D(uN,vP.xz*.21).r,n2=texture2D(uN,vP.zx*.013).g,n3=texture2D(uN,vP.xz*.0021).g,n4=texture2D(uN,vP.xz*.045).r;
 vec3 c=vColor*(.52+.5*n1+.34*n4+.3*(n2-.5));float green=smoothstep(.0,.07,vColor.g-vColor.r);
 c=mix(c,c*vec3(1.22,1.04,.86),(1.-green)*smoothstep(.45,.75,n2)*.6);
 c=mix(c,vColor.g*vec3(.62,.78,.34)*(.4+n1*.8),(1.-green)*smoothstep(.47,.62,n2*.6+n4*.5)*.85);
-c=mix(c,c*vec3(1.4,1.2,.8),green*smoothstep(.4,.7,n3)*.5);diffuseColor.rgb=c;`)};
+c=mix(c,c*vec3(1.4,1.2,.8),green*smoothstep(.4,.7,n3)*.5);
+vec4 o=orthoAt(vP.xz);float near=smoothstep(18.,120.,length(vP.xz-cameraPosition.xz));
+float dl=dot(c,vec3(.33))/max(dot(vColor,vec3(.33)),.03);vec3 oc=o.rgb*1.08*mix(clamp(dl,.55,1.45),.8+.3*n1+.16*n4,near);
+oc=mix(mix(oc,c,.3),oc,near);c=mix(c,oc,o.a*smoothstep(-.5,.8,vP.y));diffuseColor.rgb=c;`)};
   const rd=mats.road=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
-  rd.onBeforeCompile=s=>{s.uniforms.uN=U.noise;
+  rd.onBeforeCompile=s=>{s.uniforms.uN=U.noise;orthoUniforms(s);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;')
-     .replace('#include <color_fragment>','float n1=texture2D(uN,vP.xz*.35).r,n2=texture2D(uN,vP.zx*.03).g;diffuseColor.rgb*=vColor*(.66+.5*n1+.55*(n2-.3));')};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;'+ORTHO_GLSL)
+     .replace('#include <color_fragment>','float n1=texture2D(uN,vP.xz*.35).r,n2=texture2D(uN,vP.zx*.03).g;diffuseColor.rgb*=vColor*(.66+.5*n1+.55*(n2-.3));vec4 o=orthoAt(vP.xz);diffuseColor.rgb=mix(diffuseColor.rgb,o.rgb*(.8+.4*n1),o.a*.45);')};
   mats.solid=new THREE.MeshLambertMaterial({vertexColors:true});
 }
 class Buf{constructor(){this.p=[];this.n=[];this.c=[];this.u=[];this.s=[];this.i=[]}

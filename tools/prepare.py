@@ -126,6 +126,29 @@ for e in els:
         a,b=round(x*10),round(z*10);q+=[a-px,b-pz];px,pz=a,b
     B+=q;feet.append(g);lvlc[k]+=1
 print('batiments',len(feet),'traversent une route, retires',cross,lvlc)
+# --- batiments manquants : Overture Maps (Google Open Buildings + Microsoft, detectes sur images satellite)
+# data/overture_buildings.parquet : voir README. On n'ajoute que ceux qui ne touchent ni un batiment OSM ni une route.
+ov=D+'overture_buildings.parquet'
+if os.path.exists(ov):
+    import duckdb
+    from shapely import wkt as WKT
+    otree=STRtree(feet);add=0;skip=0
+    for src,w,nf in duckdb.sql(f"SELECT src,wkt,num_floors FROM '{ov}' WHERE src<>'OpenStreetMap'").fetchall():
+        g0=WKT.loads(w)
+        if g0.geom_type!='Polygon':continue
+        g=Polygon([P(lat,lon) for lon,lat in g0.exterior.coords])
+        if not g.is_valid:g=g.buffer(0)
+        if g.geom_type!='Polygon' or g.area<12 or g.area>2500:continue
+        if any(feet[i].intersects(g) for i in otree.query(g)):skip+=1;continue
+        if any(rl[i][0].distance(g)<rl[i][1]/2 and rl[i][2]<3 for i in tree.query(g.buffer(5))):skip+=1;continue
+        g=g.simplify(.4);c=list(g.exterior.coords)[:-1]
+        if not g.exterior.is_ccw:c=c[::-1]
+        if len(c)<3:continue
+        q=[0,int(nf or 0),len(c)];px=pz=0
+        for x,z in c:
+            a,b=round(x*10),round(z*10);q+=[a-px,b-pz];px,pz=a,b
+        B+=q;feet.append(g);add+=1
+    print('Overture : ajoutes',add,'ecartes',skip)
 # densite batie -> vert hors de la ville
 den=np.zeros((NZ,NX))
 for g in feet:

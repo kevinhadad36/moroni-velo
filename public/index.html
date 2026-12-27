@@ -37,6 +37,10 @@
 #side small{opacity:.7}#side a{color:inherit}
 #foot{display:flex;flex-direction:column;gap:7px}
 @media(max-width:700px){#map{flex-direction:column;gap:12px}#side{width:auto;order:-1;gap:9px}#side p{display:none}#list{flex-direction:row;overflow-x:auto;padding-bottom:4px}#foot{flex-direction:row;gap:8px}#foot button{flex:1}}
+#bande{position:fixed;left:0;right:0;top:0;z-index:8;background:#f3c659;color:#1c2a30;font-weight:700;text-align:center;padding:calc(9px + env(safe-area-inset-top,0px)) 18px 9px;box-shadow:0 2px 12px #0005;text-wrap:balance}
+body.bande #where,body.bande #mini,body.bande #toast{top:calc(58px + env(safe-area-inset-top,0px))}
+#priere{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 35%,#1f4a3c,#0d1f1a);text-align:center}
+#priere div{max-width:560px}#priere h2{margin:0 0 12px;font-size:clamp(28px,5vw,44px);line-height:1.1;font-weight:800;color:#f3c659}#priere p{margin:0 0 10px;font-size:18px;opacity:.92}#priere b{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -48,7 +52,9 @@
 <div class="hud" id="help"><span class="k"><b>Flèches ou ZQSD</b> pour rouler, <b>Maj</b> pour sprinter, <b>Espace</b> pour freiner. Glisse la souris pour regarder. <b>M</b> ouvre la carte.</span><span class="t"><b>Pouce gauche</b> : pousse vers l’avant pour pédaler, sur les côtés pour tourner. Glisse à droite pour regarder. Touche la carte pour choisir un lieu.</span></div>
 <div class="hud" id="stick"><i></i></div><button class="hud" id="brake">Frein</button>
 <div id="toast" role="status"></div>
-<div id="map" hidden><canvas id="big"></canvas><div id="side"><h2>Où veux-tu aller ?</h2><p>Choisis un lieu, ou touche n’importe quel point de la carte.</p><div id="list"></div><div id="foot"><button id="snd">Son activé</button><button id="close">Reprendre la balade</button></div><small>Carte © les contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relief : Terrain Tiles (Mapzen, SRTM).</small></div></div>
+<div id="bande" role="status" hidden></div>
+<div id="priere" role="alert" hidden><div><h2 id="pr-t"></h2><p id="pr-m"></p><p>Le jeu reprendra tout seul, à l’endroit où tu étais.</p></div></div>
+<div id="map" hidden><canvas id="big"></canvas><div id="side"><h2>Où veux-tu aller ?</h2><p>Choisis un lieu, ou touche n’importe quel point de la carte.</p><div id="list"></div><div id="foot"><button id="snd">Son activé</button><button id="close">Reprendre la balade</button></div><small>Carte © les contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relief : Terrain Tiles (Mapzen, SRTM). Photo aérienne 2017 : projet AMCC (Union européenne), <a href="https://openaerialmap.org/" target="_blank" rel="noopener">OpenAerialMap</a>, CC-BY 4.0. Bâtiments complétés : Overture Maps (Google Open Buildings, Microsoft), ODbL/CC-BY.</small></div></div>
 <script type="module" src="./jeu.js"></script>
 </body>
 </html>

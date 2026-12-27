@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {W,ground,rng,pick,clamp,lerp,kindAt,occAt,Hash} from './util.js';
 import {leafTex} from './textures.js';
 import {roads,at,nodes,key,nearRoad,mats,U} from './city.js';
+import {vegAt} from './ortho.js';
 // ---- petites pieces fusionnees, avec couleur par sommet
 class Kit{constructor(){this.p=[];this.n=[];this.c=[];this.u=[]}
   add(g,col,m,shadeY){g=g.index?g.toNonIndexed():g;if(m)g.applyMatrix4(m);const c=new THREE.Color(col),P=g.attributes.position,N=g.attributes.normal,Q=g.attributes.uv;for(let i=0;i<P.count;i++){this.p.push(P.getX(i),P.getY(i),P.getZ(i));this.n.push(N.getX(i),N.getY(i),N.getZ(i));const f=shadeY?lerp(shadeY,1,clamp(N.getY(i)*.5+.5,0,1)):1;this.c.push(c.r*f,c.g*f,c.b*f);this.u.push(Q?Q.getX(i):.99,Q?Q.getY(i):.01)}return this}
@@ -26,8 +27,8 @@ function bush(near){const K=new Kit;const r=rng(8);if(near)for(let i=0;i<7;i++){
 let vmat;
 const VC=128;const vcells=new Map(),vnear=new Map();let vscene,GN,GF;
 function plan(i,j){ // liste deterministe des plantes d'un carre
-  const r=rng(i*92821^j*68917),x0=i*VC,z0=j*VC,k=kindAt(x0+VC/2,z0+VC/2),L=[];const N=[150,150,210,60,30][k];
-  for(let a=0;a<N;a++){const x=x0+r()*VC,z=z0+r()*VC,t=r(),s=.75+r()*.55,ro=r()*6.28,q=r();const g=kindAt(x,z);if(g===4&&q>.12||g===3&&q>.25)continue;if(occAt(x,z)||occAt(x+2,z)||occAt(x-2,z)||occAt(x,z+2)||occAt(x,z-2))continue;const y=ground(x,z);if(y<1.2)continue;
+  const r=rng(i*92821^j*68917),x0=i*VC,z0=j*VC,k=kindAt(x0+VC/2,z0+VC/2),L=[];const N=[150,150,210,60,30][k]*1.5;
+  for(let a=0;a<N;a++){const x=x0+r()*VC,z=z0+r()*VC,t=r(),s=.75+r()*.55,ro=r()*6.28,q=r();const g=kindAt(x,z);if(g===4&&q>.12||g===3&&q>.25)continue;if(occAt(x,z)||occAt(x+2,z)||occAt(x-2,z)||occAt(x,z+2)||occAt(x,z-2))continue;const y=ground(x,z);if(y<1.2)continue;const vg=vegAt(x,z);if(vg>=0&&q*.9+.1>(vg-.015)/.09)continue;
     const wild=g===1||g===2;const sp=wild?(t<.42?0:t<.68?1:t<.82?2:3):(t<.24?0:t<.5?1:t<.7?2:3);L.push([sp,x,y-.1,z,s*(sp===1&&wild?1.25:1),ro,.8+q*.4])}return L}
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color(),Z0=new THREE.Matrix4().makeScale(0,0,0);
 const mat=(l)=>_m.compose(_v.set(l[1],l[2],l[3]),_q.setFromEuler(_e.set(0,l[5],0)),_s.set(l[4],l[4]*(.85+l[6]*.2),l[4]));

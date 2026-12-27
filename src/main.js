@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {W,loadWorld,initOcc,ground,clamp,lerp,smooth,inPoly,occAt} from './util.js';
 import {initMats,initRoads,buildRoads,buildTerrain,buildCity,buildLandmarks,buildings,nearRoad,roads,U,landmarks,mats} from './city.js';
 import {cloudTex} from './textures.js';
+import {loadOrtho,updateOrtho,orthoImage} from './ortho.js';
+import {etat as priere,heure} from './priere.js';
 import {buildVegetation,updateVegetation,buildProps,updatePools,Traffic,far,Kit,T} from './life.js';
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),touch=matchMedia('(pointer:coarse)').matches;
 const say=(p,t)=>{$('#bar i').style.width=(p*100).toFixed(1)+'%';if(t)$('#step').textContent=t};
@@ -127,7 +129,8 @@ function rescue(){if(S.mode!=='ride')return;const[a,b,h]=snap(S.x,S.z,S.a);S.x=a
 const MS=3;let mapC;
 function drawMap(){const w=mapC=document.createElement('canvas');w.width=Math.ceil((W.x1-W.x0)/MS);w.height=Math.ceil((W.z1-W.z0)/MS);const g=w.getContext('2d'),nx=W.nx,im=new ImageData(W.nx,W.nz),col=[[222,211,189],[176,190,132],[128,160,102],[240,224,180],[120,112,104]];
   for(let i=0;i<W.H.length;i++){const h=W.H[i],c=h<0?[92,160,186]:col[W.G[i]],s=h<0?1+Math.max(h,-20)*.012:clamp(1+((W.H[i+1]||h)-h)*.05,.8,1.15);im.data.set([c[0]*s,c[1]*s,c[2]*s,255],i*4)}const t=document.createElement('canvas');t.width=nx;t.height=W.nz;t.getContext('2d').putImageData(im,0,0);g.drawImage(t,-W.cell/MS/2,-W.cell/MS/2,nx*W.cell/MS,W.nz*W.cell/MS);
-  g.lineCap=g.lineJoin='round';for(const[f,cl]of[[1,'#8d7f68'],[0,'#fffdf5']])for(const R of roads){if(R.c>2)continue;g.strokeStyle=!f&&R.c===0?'#f6cf6b':cl;g.lineWidth=[3.6,2,1.2][R.c]+f*1.2;g.beginPath();for(let i=0;i<R.p.length;i+=2)g.lineTo((R.p[i]-W.x0)/MS,(R.p[i+1]-W.z0)/MS);g.stroke()}}
+  const oi=orthoImage();if(oi)g.drawImage(oi.img,(oi.x0-W.x0)/MS,(oi.z0-W.z0)/MS,oi.size/MS,oi.size/MS);
+  g.lineCap=g.lineJoin='round';for(const[f,cl]of[[1,'#5b4f3e'],[0,'#fffdf5']])for(const R of roads){if(R.c>2)continue;g.strokeStyle=!f&&R.c===0?'#f6cf6b':cl;g.lineWidth=[3.6,2,1.2][R.c]+f*1.2;g.beginPath();for(let i=0;i<R.p.length;i+=2)g.lineTo((R.p[i]-W.x0)/MS,(R.p[i+1]-W.z0)/MS);g.stroke()}}
 function mini(){const c=$('#mini'),g=c.getContext('2d'),n=c.width;g.save();g.fillStyle='#5ca0ba';g.fillRect(0,0,n,n);g.translate(n/2,n*.62);g.rotate(S.a-Math.PI);g.scale(1.5,1.5);g.drawImage(mapC,-(S.x-W.x0)/MS,-(S.z-W.z0)/MS);g.restore();g.fillStyle='#c0392b';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(n/2,n*.62-13);g.lineTo(n/2+9,n*.62+9);g.lineTo(n/2,n*.62+4);g.lineTo(n/2-9,n*.62+9);g.closePath();g.stroke();g.fill()}
 let mapV;
 function openMap(){if(S.mode!=='ride')return;$('#map').hidden=false;const c=$('#big'),r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio);c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d'),k=Math.min(c.width/mapC.width,c.height/mapC.height),ox=(c.width-mapC.width*k)/2,oy=(c.height-mapC.height*k)/2;mapV={k,ox,oy,d};g.fillStyle='rgb(70,122,141)';g.fillRect(0,0,c.width,c.height);g.drawImage(mapC,ox,oy,mapC.width*k,mapC.height*k);
@@ -150,8 +153,13 @@ function hud(dt){hudT+=dt;$('#kmh').textContent=Math.round(Math.abs(S.v)*3.6);if
 // ---------- demarrage
 function shadowRig(){if(!sun.castShadow)return;const h=camera.position.y-ground(camera.position.x,camera.position.z),R=clamp(45+h*1.3,58,1500),c=sun.shadow.camera;const f=P0.set(0,0,-1).applyQuaternion(camera.quaternion);f.y=0;f.normalize();let x=camera.position.x+f.x*R*.68,z=camera.position.z+f.z*R*.68;const px=2*R/sun.shadow.mapSize.x*4;x=Math.round(x/px)*px;z=Math.round(z/px)*px;const y=ground(x,z);
   if(Math.abs(c.right-R)>R*.02){c.left=c.bottom=-R;c.right=c.top=R;c.near=1;c.far=R*6+600;c.updateProjectionMatrix()}sun.shadow.normalBias=clamp(R*.0016,.05,1.2);sun.target.position.set(x,y,z);sun.position.copy(SUN).multiplyScalar(R*3+200).add(sun.target.position);sun.target.updateMatrixWorld()}
+// ---------- heures de priere : bande jaune 10 min avant, jeu ferme pendant la priere (heure de Moroni)
+let ferme=false,prT=0;
+function prieres(){const now=Date.now()+(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?+Q.get('decal')||0:0)*60e3,e=priere(now),b=$('#bande'),o=$('#priere');
+  if(e&&e.bientot){const p=e.bientot,mn=Math.max(1,Math.ceil((p.debut-now)/60e3));b.textContent=`La prière de ${p.nom} commence dans ${mn} min (${heure(p.debut)}, heure de Moroni). Le jeu s’arrêtera à ce moment-là pour que chacun aille prier, et reprendra vers ${heure(p.fin)}.`;b.hidden=false}else b.hidden=true;document.body.classList.toggle('bande',!b.hidden);
+  ferme=!!(e&&e.ferme);o.hidden=!ferme;if(ferme){const p=e.ferme;$('#pr-t').textContent=`C’est l’heure de la prière de ${p.nom}`;$('#pr-m').innerHTML='';const m=$('#pr-m');m.append(`Va prier, le jeu est en pause jusqu’à `,Object.assign(document.createElement('b'),{textContent:heure(p.fin)}),`, heure de Moroni.`);for(const k in keys)keys[k]=0;if(snd.c&&snd.c.state==='running')snd.c.suspend()}else if(snd.c&&snd.c.state==='suspended'&&document.hasFocus())snd.c.resume()}
 const cam0=new THREE.Vector3(-2500,1750,1500),look0=new THREE.Vector3(420,60,-60);let intro=0,last=0,waveT=0;
-function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=now;const dt=clamp(raw,.001,.05);S.t+=dt;U.time.value=S.t;tick(dt);watch(Math.min(raw,.25))}
+function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=now;if(now-prT>1000){prT=now;prieres()}if(ferme)return;const dt=clamp(raw,.001,.05);S.t+=dt;U.time.value=S.t;tick(dt);watch(Math.min(raw,.25))}
 function tick(dt){
   if(U.wave.value<waveT)U.wave.value=Math.min(waveT,U.wave.value+dt*Math.max(260,(waveT-U.wave.value)*1.4));
   if(S.mode==='load'){intro+=dt;const k=1-Math.exp(-intro*.03);camera.position.copy(cam0).lerp(P0.set(-900,760,620),k);camera.lookAt(look0)}
@@ -160,13 +168,14 @@ function tick(dt){
   const h=camera.position.y-Math.max(0,ground(camera.position.x,camera.position.z)),nr=S.mode==='ride'?.12:clamp(h*.05,.3,20);if(Math.abs(camera.near-nr)>nr*.1){camera.near=nr;camera.updateProjectionMatrix()}
   sky.position.copy(camera.position);sea.position.x=camera.position.x;sea.position.z=camera.position.z;
   if(S.mode!=='load'){const low=S.mode==='ride'||(fly&&fly.t/fly.dur>.45);updateVegetation(S.x,S.z,TIERS[tier].R,low);if(low)updatePools(S.x,S.z);traffic.update(dt,S.x,S.z,S.t,S,S.mode==='fly'&&fly.t<.1);props.wires.visible=h<120;if(S.mode==='ride'){const lim=[5000,4200,3600,2800,2200,1600][tier];for(const m of far)m.visible=m.boundingSphere.center.distanceTo(camera.position)<lim}else for(const m of far)m.visible=true;props.boats.position.y=Math.sin(S.t*1.1)*.08}
+  if(S.mode!=='load')updateOrtho(camera.position.x,camera.position.z,h<600);
   shadowRig();sound(S.t);renderer.render(scene,camera)}
 const pause=()=>new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=r;c.port2.postMessage(0)}),raf=()=>new Promise(r=>{let d=0;const f=()=>d++||r();requestAnimationFrame(f);setTimeout(f,120)});
 async function boot(){
   renderer=new THREE.WebGLRenderer({canvas:$('#view'),antialias:true,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.info.autoReset=true;
   scene=new THREE.Scene();scene.fog=new THREE.FogExp2(HAZE,.00006);camera=new THREE.PerspectiveCamera(68,1,8,60000);
   sun=new THREE.DirectionalLight('#ffe9c8',3.5);sun.castShadow=false;scene.add(sun,sun.target,new THREE.HemisphereLight('#bcd7f2','#a8967a',1.8));setTier(tier);
-  await loadWorld(p=>say(p*.25,'Le relief de Ngazidja'));initOcc();initMats();
+  await loadWorld(p=>say(p*.22,'Le relief de Ngazidja'));say(.24,'La photo vue du ciel');await loadOrtho(renderer);initOcc();initMats();
   buildTerrain(scene);sky=makeSky();sea=makeSea();scene.add(sky,sea);say(.3,'Les rues');requestAnimationFrame(t=>{last=t;frame(t)});await raf();await raf();document.body.classList.add('seen');
   initRoads();await pause();buildRoads(scene);await raf();
   let t=performance.now();for(const s of buildCity(scene)){waveT=s.d;say(.35+s.p*.4,`${Math.round(s.p*W.nb).toLocaleString('fr-FR')} bâtiments`);if(performance.now()-t>22){await raf();t=performance.now()}}
