@@ -8,6 +8,11 @@ Jouer : https://kevinhadad36.github.io/moroni-velo/
 - Bâtiments manquants : `data/overture_buildings.parquet` (Overture Maps, release 2026-12-16, Google Open Buildings + Microsoft), lu par `prepare.py`.
 - `src/priere.js` + `src/lieu.js` : le jeu se met en pause pendant les prières **à l'heure du lieu du joueur** (ville choisie ou position de l'appareil, demandée seulement s'il touche le bouton, jamais envoyée). Fuseau IANA + heure d'été via Intl, méthodes 18°/17°, 15°/15°, 12°/12°, réglage ±minutes par prière, règle de l'angle pour l'été dans le nord. Bande jaune 10 min avant ; Jumu'a le vendredi du lieu. En local, `?decal=<minutes>` simule une autre heure.
 - `src/economie.js` : ramasser des objets au bord des rues (touche E ou gros bouton), panier de 12 places, vente au marché Volo-Volo (prix du jour), objets perdus à rendre (Bien), étal à acheter (5 000 KMF + 25 de Bien) avec stock et prix. Toute somme est un multiple de 25 KMF (plus petite pièce comorienne). Sauvegarde `localStorage` (`mv_eco`, version 1), bouton « Recommencer ». Rien n'avance pendant la prière. Pas de prêt à intérêt, pas de hasard, pas d'argent réel. Prévu ensuite (données déjà prêtes dans `ACTIVITES`) : livraisons, employés, recyclage, agriculture, transformation, éducation, santé.
+- `src/ambiance.js` : le temps qui passe (une journée = 24 min), soleil et lune, ciel, mer, air, averses, lampadaires, phares, poussière, embruns, fumée, oiseaux. Les reflets du ciel sont préparés au chargement pour 10 moments.
+- `src/fx.js` : réglages des effets (touche P, clé `mv_fx`), lumière de nuit et air partagés par tous les matériaux (`commun`), reflets plans (`miroir`), chaîne d'images (halo, rayons, flou, couleurs, lissage).
+- `src/modeles.js` : voitures, passants articulés (sans visage), boutre, lampadaire. Le code de matière est dans `uv.x`, le membre qui bouge dans `uv.y`.
+- Arbres lointains : « imposteurs » (images du vrai modèle sous 4 angles, `cuireArbres` dans `src/life.js`). C'est ce qui rend le jeu fluide : ne pas revenir à de la vraie 3D au loin.
+- Qualité automatique : 6 paliers (`TIERS` dans `src/main.js`, clé `mv_q2`), `?q=0..5` force un palier.
 - `src/` : le jeu (three.js). Compiler : `npx esbuild src/main.js --bundle --minify --format=esm --outfile=public/jeu.js`
 - `public/` : ce qui est mis en ligne.
 

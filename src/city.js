@@ -2,22 +2,31 @@ import * as THREE from 'three';
 import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,Hash,lerp} from './util.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
 import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
+import {FX_GLSL,commun} from './fx.js';
 export const U={wave:{value:0},time:{value:0},noise:{value:null}};
 export const CH=300;
 export const buildings=new Hash(32),roadHash=new Hash(48);
 export const mats={};
 const c3=h=>{const c=new THREE.Color(h);return[c.r*255,c.g*255,c.b*255]};
-export function initMats(){
-  U.noise.value=noiseTex();
-  const m=mats.wall=new THREE.MeshLambertMaterial({vertexColors:true});const arr={value:facadeArray()};
-  m.onBeforeCompile=s=>{s.uniforms.uWave=U.wave;s.uniforms.uArr=arr;orthoUniforms(s);
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aU;attribute vec4 aS;varying vec3 vU;varying vec3 vS;varying vec2 vW;uniform float uWave;')
-     .replace('#include <begin_vertex>','vec3 transformed=position;vW=position.xz;float gr=clamp((uWave-length(position.xz))/260.,0.,1.);gr=1.-(1.-gr)*(1.-gr);transformed.y=mix(aU.w,position.y,gr);vU=aU.xyz;vS=aS.xyz;');
+// STD : matériaux physiques (PBR : rugosité, métal, reflets du ciel) ; sinon Lambert, plus léger pour les petits appareils
+let facades=null;
+// la nuit, une fenetre sur trois est allumee (la teinte change d'une maison a l'autre)
+const FENETRES=`if(uNuit>.05&&st<9.5&&vU.y>0.&&tx.a<.5&&L!=12.&&L!=3.&&L!=7.&&L!=14.&&L!=15.){float hf=h1(vec3(floor(q)+vec2(7.,3.),sd*3.1+floor(vWP.x*.02)));float gv=dot(tx.rgb,vec3(.33));float on=step(L==6.?.35:.64,hf)*smoothstep(.16,.03,gv);totalEmissiveRadiance+=mix(vec3(1.,.55,.22),vec3(.75,.9,1.),step(.9,hf))*on*uNuit*(.55+.9*fract(hf*17.));if(L==6.)totalEmissiveRadiance+=tx.rgb*vec3(1.,.72,.42)*step(.35,hf)*uNuit*.7;}`;
+// flaques : le reflet plan (ou le ciel) remplace la route selon l'angle
+const MIROIR=k=>`if(uMouille>.02&&uRefOn>0.&&uRefY>.5){float dy=abs(vP.y-uRefY);vec4 mr=uRefM*vec4(vP.x,uRefY,vP.z,1.);vec2 ur=mr.xy/mr.w+(n1-.5)*vec2(.012,.03)+rv*.012;vec3 Vv=normalize(cameraPosition-vP);float fr=.06+.94*pow(1.-max(Vv.y,0.),4.);float kr=clamp((${k})*fr*1.15,0.,.85)*smoothstep(1.6,.3,dy)*smoothstep(130.,60.,length(vViewPosition));outgoingLight=mix(outgoingLight,min(texture2D(uRef,clamp(ur,.002,.998)).rgb,vec3(6.)),kr);}`;
+export function initMats(STD=true){
+  U.noise.value=U.noise.value||noiseTex();const Mt=STD?THREE.MeshStandardMaterial:THREE.MeshLambertMaterial,o=a=>STD?{...a,roughness:1,metalness:0,envMapIntensity:.85}:a;
+  // relief (faux relief) et matiere (rugosite/metal) : injectes apres le calcul de la normale et de la rugosite
+  const tail=(s,bump,rough)=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bump).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,fR,uFxMat);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=fM*uFxMat;')};
+  const m=mats.wall=new Mt(o({vertexColors:true}));const arr=facades||(facades={value:facadeArray()});
+  m.onBeforeCompile=s=>{s.uniforms.uWave=U.wave;s.uniforms.uArr=arr;s.uniforms.uN=U.noise;orthoUniforms(s);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aU;attribute vec4 aS;varying vec3 vU;varying vec3 vS;varying vec3 vWP;uniform float uWave;')
+     .replace('#include <begin_vertex>','vec3 transformed=position;vWP=position;float gr=clamp((uWave-length(position.xz))/260.,0.,1.);gr=1.-(1.-gr)*(1.-gr);transformed.y=mix(aU.w,position.y,gr);vU=aU.xyz;vS=aS.xyz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-uniform highp sampler2DArray uArr;varying vec3 vU;varying vec3 vS;varying vec2 vW;${ORTHO_GLSL}
+uniform highp sampler2DArray uArr;uniform sampler2D uN;varying vec3 vU;varying vec3 vS;varying vec3 vWP;${ORTHO_GLSL}${FX_GLSL}
 float h1(vec3 p){p=fract(p*vec3(.1031,.1137,.0973));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}`)
      .replace('#include <map_fragment>',`
-float st=floor(vS.x+.5),sd=floor(vS.y+.5),lv=floor(vS.z+.5);float L=0.;vec2 q;
+float st=floor(vS.x+.5),sd=floor(vS.y+.5),lv=floor(vS.z+.5);float L=0.;vec2 q;float fR=.92,fM=0.,bh=0.,bs=0.;
 if(st>9.5){L=st;q=vU.xy/4.;}
 else{
   float bays=max(1.,floor(vU.z/3.5+.5));float bx=vU.x/vU.z*bays,fy=vU.y/3.;q=vec2(bx,fy);
@@ -36,27 +45,76 @@ else{
 }
 vec4 tx=textureGrad(uArr,vec3(q,L),dFdx(vU.xy)/3.2,dFdy(vU.xy)/3.2);
 diffuseColor.rgb=mix(tx.rgb,tx.rgb*vColor,tx.a);
-if(st<9.5&&vU.y>=0.)diffuseColor.rgb*=.72+.28*smoothstep(0.,1.6,vU.y);
-if(st>9.5&&st<11.5){vec4 o=orthoAt(vW);float lu=dot(tx.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,o.rgb*(.62+.75*lu),o.a*.9);}`).replace('#include <color_fragment>','');};
-  const g=mats.ground=new THREE.MeshLambertMaterial({vertexColors:true});
+float wn=texture2D(uN,vec2((vWP.x+vWP.z)*.35,vWP.y*.045)).r,big=texture2D(uN,(vWP.xz+vWP.y)*.011).g,rn=texture2D(uN,vWP.xz*.23).g;
+if(st<9.5){
+  if(vU.y>=0.)diffuseColor.rgb*=.72+.28*smoothstep(0.,1.6,vU.y);
+  // usure : coulures sous le toit, taches d'humidite, salissures en bas
+  float coul=smoothstep(.58,.9,wn)*.3+(1.-smoothstep(0.,1.2,vU.y))*.16*step(0.,vU.y);
+  diffuseColor.rgb*=mix(1.,(1.-coul)*(.86+.28*big),uFxBruit);
+  if(L==12.){bh=texture2D(uN,vU.xy*.9).r*.035;bs=1.;fR=.9;}                 // pierre de lave
+  else if(tx.a>.5){bh=texture2D(uN,vec2((vWP.x+vWP.z)*1.7,vWP.y*1.7)).r*.004;bs=1.;fR=.93;}  // enduit
+  else{float gl=dot(tx.rgb,vec3(.33));fR=gl<.28?.1:.55;}                     // vitres sombres, portes, volets
+  // AO : pied des murs et ruelles serrees plus sombres
+  float ao=aoAt(vWP.xz);diffuseColor.rgb*=mix(1.,1.-.42*ao*(1.-smoothstep(0.,7.,vU.y)),uFxAO);
+}else if(st>11.5){fR=.9;}else{
+  vec4 o=orthoAt(vWP.xz);float lu=dot(tx.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,o.rgb*(.62+.75*lu),o.a*.9);
+  if(st>10.5){float ru=smoothstep(.5,.78,rn+big*.3);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.85,.55,.38),ru*.55*uFxBruit);fR=mix(.38,.88,ru);fM=mix(.55,.1,ru);bh=sin(vU.x*41.)*.006;bs=1.;}
+  else{fR=.95;bh=texture2D(uN,vWP.xz*.7).r*.01;bs=1.;}
+}
+fR=mix(fR,.18,uMouille*step(9.5,st));`).replace('#include <color_fragment>','');
+    tail(s,'float dist0=length(vViewPosition);if(uFxRelief>0.&&bs>0.)normal=bumpN(-vViewPosition,normal,bh*(1.-smoothstep(25.,90.,dist0)),uFxRelief);');commun(s,'vWP',{emis:FENETRES})};
+  const g=mats.ground=new Mt(o({vertexColors:true}));
   g.onBeforeCompile=s=>{s.uniforms.uN=U.noise;orthoUniforms(s);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;'+ORTHO_GLSL)
-     .replace('#include <color_fragment>',`float n1=texture2D(uN,vP.xz*.21).r,n2=texture2D(uN,vP.zx*.013).g,n3=texture2D(uN,vP.xz*.0021).g,n4=texture2D(uN,vP.xz*.045).r;
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;'+ORTHO_GLSL+FX_GLSL)
+     .replace('#include <color_fragment>',`float n1=texture2D(uN,vP.xz*.21).r,n2=texture2D(uN,vP.zx*.013).g,n3=texture2D(uN,vP.xz*.0021).g,n4=texture2D(uN,vP.xz*.045).r;float fR=.97,fM=0.;
 vec3 c=vColor*(.52+.5*n1+.34*n4+.3*(n2-.5));float green=smoothstep(.0,.07,vColor.g-vColor.r);
 c=mix(c,c*vec3(1.22,1.04,.86),(1.-green)*smoothstep(.45,.75,n2)*.6);
 c=mix(c,vColor.g*vec3(.62,.78,.34)*(.4+n1*.8),(1.-green)*smoothstep(.47,.62,n2*.6+n4*.5)*.85);
 c=mix(c,c*vec3(1.4,1.2,.8),green*smoothstep(.4,.7,n3)*.5);
 vec4 o=orthoAt(vP.xz);float near=smoothstep(18.,120.,length(vP.xz-cameraPosition.xz));
 float dl=dot(c,vec3(.33))/max(dot(vColor,vec3(.33)),.03);vec3 oc=o.rgb*1.08*mix(clamp(dl,.55,1.45),.8+.3*n1+.16*n4,near);
-oc=mix(mix(oc,c,.3),oc,near);c=mix(c,oc,o.a*smoothstep(-.5,.8,vP.y));diffuseColor.rgb=c;`)};
-  const rd=mats.road=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
+oc=mix(mix(oc,c,.3),oc,near);c=mix(c,oc,o.a*smoothstep(-.5,.8,vP.y));float fin=texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.49).r,gpr=1.-smoothstep(8.,50.,length(vViewPosition));c*=1.+(fin-.5)*.8*gpr;c=mix(c,c*1.35+.012,1.-near);{float te=smoothstep(.36,.6,n4*.55+n2*.45);c=mix(c,vec3(.33,.235,.145)*(.55+.75*n1)*(1.+(fin-.5)*.7*gpr),te*.62*(1.-near)*smoothstep(1.,3.,vP.y));}
+{float vt=smoothstep(.0,.05,c.g-max(c.r,c.b));c=mix(c,c*vec3(.75,1.05,.55),vt*(1.-near)*.6);}
+c*=mix(1.,1.-.5*aoAt(vP.xz),uFxAO);
+float wet=uMouille*smoothstep(.6,.68,n4*.55+n2*.45);vec2 rv=vec2(0.);c*=1.-uMouille*.22-wet*.25;fR=mix(mix(fR,.72,uMouille),.1,wet);diffuseColor.rgb=c;`);
+    tail(s,'float dg=length(vViewPosition);if(uFxRelief>0.)normal=bumpN(-vViewPosition,normal,(n1*.05+n4*.09)*(1.-smoothstep(15.,70.,dg)),uFxRelief);');commun(s,'vP',{fin:MIROIR('wet*.9')})};
+  const rd=mats.road=new Mt(o({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}));
   rd.onBeforeCompile=s=>{s.uniforms.uN=U.noise;orthoUniforms(s);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;'+ORTHO_GLSL)
-     .replace('#include <color_fragment>','float n1=texture2D(uN,vP.xz*.35).r,n2=texture2D(uN,vP.zx*.03).g;diffuseColor.rgb*=vColor*(.66+.5*n1+.55*(n2-.3));vec4 o=orthoAt(vP.xz);diffuseColor.rgb=mix(diffuseColor.rgb,o.rgb*(.8+.4*n1),o.a*.45);')};
-  mats.solid=new THREE.MeshLambertMaterial({vertexColors:true});
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vP;uniform sampler2D uN;'+ORTHO_GLSL+FX_GLSL)
+     .replace('#include <color_fragment>',`float n1=texture2D(uN,vP.xz*.35).r,n2=texture2D(uN,vP.zx*.03).g,n5=texture2D(uN,vP.xz*.08).g;float fR=.84,fM=0.;
+float bit=smoothstep(.035,.0,abs(vColor.r-vColor.b)),fin=texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.57).r,dv=length(vViewPosition);float pres=1.-smoothstep(10.,60.,dv);
+vec3 bc=vColor*(.66+.5*n1+.55*(n2-.3));vec4 o=orthoAt(vP.xz);bc=mix(bc,o.rgb*(.8+.4*n1),o.a*.45);
+vec3 as=vec3(.092,.09,.088)*(.7+.35*n1+.5*n2)*(1.+(fin-.5)*.9*pres);as*=1.-.35*smoothstep(.6,.63,texture2D(uN,vP.zx*.021+.3).g);
+float fi=smoothstep(.02,.0,abs(texture2D(uN,vP.xz*.075).g-.5))*smoothstep(.42,.6,n2);as*=1.-.55*fi*pres;
+as=mix(as,vec3(.30,.235,.16)*(.7+.5*n1),smoothstep(.56,.78,n5)*.5);as=mix(as,o.rgb*.8,o.a*.22);
+float mq=smoothstep(.55,.65,vColor.r);bc=mix(bc,mix(as,vColor*(.55+.5*fin),clamp(.1/max(length(fwidth(vP.xz)),1e-4),0.,1.)*.85),mq); // peinture au sol, usee, sans scintiller de loin
+diffuseColor.rgb*=mix(bc*(1.+(fin-.5)*.5*pres*(1.-mq)),as,bit);
+diffuseColor.rgb*=mix(1.,1.-.3*aoAt(vP.xz),uFxAO);
+float pud=uMouille*smoothstep(.5,.62,n5+n2*.2);vec2 rv=vec2(0.);if(uPluie>.02&&dv<26.)rv=(rondsP(vP.xz*2.3)+rondsP(vP.zx*3.1+4.).yx)*uPluie*smoothstep(26.,9.,dv);diffuseColor.rgb*=1.-uMouille*.3-pud*.25;fR=mix(mix(fR,.35,uMouille),.03,pud);`);
+    tail(s,'float dr=length(vViewPosition);if(uFxRelief>0.)normal=bumpN(-vViewPosition,normal,(n1*.012+fin*.006+smoothstep(.62,.7,n5)*.02)*(1.-uMouille*.8)*(1.-smoothstep(12.,60.,dr)),uFxRelief);normal=normalize(normal+(viewMatrix*vec4(rv.x,0.,rv.y,0.)).xyz*.16*(.25+pud));');commun(s,'vP',{fin:MIROIR('pud+uMouille*.16')})};
+  mats.solid=objets(STD,false);mats.gens=objets(STD,true);mats.gensOmbre=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});mats.gensOmbre.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+MARCHE).replace('#include <begin_vertex>','vec3 transformed=position;vec3 nul=vec3(0.,1.,0.);marcher(transformed,nul);')};
 }
+// la marche : cuisses, genoux, bras et bas de robe tournent dans le shader (iW = phase, amplitude)
+const MARCHE=`attribute vec2 iW;
+void tourne(inout vec3 p,inout vec3 n,float y,float a){float c=cos(a),s=sin(a);p.y-=y;p.yz=vec2(p.y*c+p.z*s,p.z*c-p.y*s);n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s);p.y+=y;}
+void marcher(inout vec3 p,inout vec3 n){if(uv.y<9.)return;float m=floor(uv.y-9.5),s=sin(iW.x),a=iW.y;
+ if(m>4.5&&m<6.5){float d=m<5.5?1.:-1.;tourne(p,n,.47,-max(0.,cos(iW.x)*d*-1.)*a*1.7);tourne(p,n,.88,s*d*a);}
+ else if(m>.5&&m<2.5)tourne(p,n,.88,s*(m<1.5?1.:-1.)*a);
+ else if(m>2.5&&m<4.5)tourne(p,n,1.38,-s*(m<3.5?1.:-1.)*a*.75);
+ else if(m>6.5){float k=max(0.,.95-p.y);p.z+=s*sign(p.x+.001)*k*k*a*.42*smoothstep(0.,.12,abs(p.x));p.x+=cos(iW.x*2.)*k*.012;}}`;
+// objets, voitures, gens : le code de matiere est dans uv.x (voir modeles.js)
+function objets(STD,gens){const m=STD?new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:1}):new THREE.MeshLambertMaterial({vertexColors:true});
+  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?MARCHE:'')).replace('#include <beginnormal_vertex>','vec3 objectNormal=normal;vK=uv;vL0=position;vec3 pM=position;'+(gens?'marcher(pM,objectNormal);':'')).replace('#include <begin_vertex>','vec3 transformed=pM;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;').replace('#include <color_fragment>',`float k=floor(vK.x+.5);float fR=.88,fM=0.;
+if(k>-6.5&&k<-5.5){ // tissu a motifs : bandes, rosaces, points, dans la couleur du vetement
+  vec2 q=vec2(atan(vL0.x,vL0.z)*1.59,vL0.y*5.5);vec2 g=fract(q)-.5;float r=length(g),a=atan(g.y,g.x);float mo=smoothstep(.05,.0,abs(r-.27-.07*cos(a*6.)))+smoothstep(.11,.07,r);float bd=smoothstep(.42,.46,abs(fract(vL0.y*1.4)-.5));
+  vec3 cl=vColor;float lu=dot(cl,vec3(.33));vec3 op=mix(vec3(.93,.88,.74),cl.gbr*.5,step(.45,lu));diffuseColor.rgb*=mix(cl,op,clamp(mo*.8+bd,0.,1.));}
+else{diffuseColor.rgb*=vColor;if(k<-3.5&&k>-4.5){fR=.28;fM=.12;diffuseColor.rgb*=mix(vec3(.72,.66,.58),vec3(1.),smoothstep(.25,.75,vL0.y+hash2(floor(vL0.zy*9.))*.12));}else if(k<-4.5&&k>-5.5){fR=.06;fM=.2;}else if(k<-2.5&&k>-3.5){fR=.3;fM=.85;}}`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,mix(fR,fR*.45,uMouille),uFxMat);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=fM*uFxMat;');
+    commun(s,null,{emis:'if(k<-6.5)totalEmissiveRadiance+=(k<-8.5?vec3(7.,6.,4.4):k<-7.5?vec3(3.2,.16,.08):vec3(8.,5.2,2.6))*uNuit;'})};
+  return m}
 class Buf{constructor(){this.p=[];this.n=[];this.c=[];this.u=[];this.s=[];this.i=[]}
   v(x,y,z,n,c,u,v,len,base,st,sd,lv){this.p.push(x,y,z);this.n.push(n[0]*127,n[1]*127,n[2]*127);this.c.push(c[0],c[1],c[2]);this.u.push(u,v,len,base);this.s.push(st,sd,lv,0);return this.p.length/3-1}
   quad(a,b,c,d){this.i.push(a,b,c,a,c,d)}
@@ -69,7 +127,8 @@ const CONC=['#e2dccf','#d3cdc0','#efeae0','#c6c1b6'].map(c3);
 const poiHash=new Hash(40);export const signs=[];
 export function nearRoad(x,z,r=40,maxC=2){let best=null,bd=r;for(const s of roadHash.near(x,z,r)){if(s.c>maxC)continue;const t=clamp(((x-s.ax)*s.dx+(z-s.az)*s.dz)/s.l2,0,1),px=s.ax+s.dx*t,pz=s.az+s.dz*t,d=Math.hypot(px-x,pz-z);if(d<bd){bd=d;best={x:px,z:pz,d,s}}}return best}
 export const landmarks=[];
-function oneBuilding(B,k,lv,p,r){
+export const villes=[];
+function oneBuilding(B,k,lv,p,r,Bd){
   const n=p.length/2;let lo=1e9,hi=-1e9,ar=0,cx=0,cz=0;
   for(let i=0;i<n;i++){const j=(i+1)%n,g=ground(p[i*2],p[i*2+1]);lo=Math.min(lo,g);hi=Math.max(hi,g);ar+=p[i*2]*p[j*2+1]-p[j*2]*p[i*2+1];cx+=p[i*2]/n;cz+=p[i*2+1]/n}ar=Math.abs(ar)/2;
   buildings.add(p,Math.min(...p.filter((_,i)=>!(i&1))),Math.min(...p.filter((_,i)=>i&1)),Math.max(...p.filter((_,i)=>!(i&1))),Math.max(...p.filter((_,i)=>i&1)));occPoly(p);
@@ -109,6 +168,13 @@ function oneBuilding(B,k,lv,p,r){
       if(r()<.3)for(let a=0;a<n&&a<8;a++)B.box(lerp(p[a*2],cx,.03),top+par+.5,lerp(p[a*2+1],cz,.03),.13,.6,.13,[150,145,136],base,an); // fers en attente
       if(ar>90&&lv<4&&r()<.3)B.box(lerp(p[0],cx,.5),top+1.25,lerp(p[1],cz,.5),1.6,1.25,1.5,col,base,an)}
   }
+  // facade cote rue : balcons, auvents de tole des boutiques, climatiseurs. C'est ce qui donne du volume a la rue.
+  if(k!==3&&k!==5&&k!==7&&ar>38&&dc<4200){const nr=nearRoad(cx,cz,34,3);if(nr&&nr.d<nr.s.w/2+Math.sqrt(ar)+7){let bi=-1,bs=.35,bl=0;for(let i=0;i<n;i++){const j=(i+1)%n,dx=p[j*2]-p[i*2],dz=p[j*2+1]-p[i*2+1],l=Math.hypot(dx,dz);if(l<3.2)continue;const mx=(p[i*2]+p[j*2])/2,mz=(p[i*2+1]+p[j*2+1])/2,vx=nr.x-mx,vz=nr.z-mz,q=(vx*dz-vz*dx)/l/(Math.hypot(vx,vz)||1);if(q>bs){bs=q;bi=i;bl=l}}
+    if(bi>=0){const j=(bi+1)%n,dx=(p[j*2]-p[bi*2])/bl,dz=(p[j*2+1]-p[bi*2+1])/bl,nx=dz,nz=-dx,mx=(p[bi*2]+p[j*2])/2,mz=(p[bi*2+1]+p[j*2+1])/2,an=Math.atan2(dz,dx),bo=(u,y,o,hx,hy,hz,cl)=>Bd.box(mx+dx*u+nx*o,y,mz+dz*u+nz*o,hx,hy,hz,cl,base,an);
+      const garde=r()<.5?col:pick(r,[[70,72,74],[235,232,222],[120,84,54]]);
+      if(lv>=2&&r()<.62)for(let f=1;f<lv;f++){const y=hi+f*3,w=bl*(.3+r()*.18),pr=.5+r()*.18;bo(0,y-.07,pr,w,.09,pr,CONC[f%4]);bo(0,y+.92,pr*2-.04,w,.035,.035,garde);for(const s of[-1,1])bo(s*(w-.03),y+.48,pr,.03,.46,pr,garde);if(garde===col)bo(0,y+.45,pr*2-.04,w,.45,.04,garde);else for(let u=-w+.25;u<w;u+=.42)bo(u,y+.45,pr*2-.04,.014,.45,.014,garde)}
+      else if((st===1||r()<.2)&&lv<3){const w=bl*(.36+r()*.12),cl=pick(r,ROOF);bo(0,hi+2.72,.72,w,.035,.74,cl);for(const s of[-1,1])bo(s*(w-.08),hi+1.3,1.38,.035,1.42,.035,[120,112,100])}
+      if(lv>1&&r()<.3)bo((r()-.5)*bl*.6,hi+3*(lv-1)+2.35,.2,.42,.27,.18,[232,232,226])}}}
   if(k===3){ // minaret
     let b=0,bd=1e9;const nr=nearRoad(cx,cz,60);for(let i=0;i<n;i++){const d=nr?Math.hypot(p[i*2]-nr.x,p[i*2+1]-nr.z):i;if(d<bd){bd=d;b=i}}
     const w=clamp(Math.sqrt(ar)*.07,.75,1.5),mx=lerp(p[b*2],cx,.1),mz=lerp(p[b*2+1],cz,.1),an=Math.atan2(p[3]-p[1],p[2]-p[0]),h=H+clamp(Math.sqrt(ar)*.5,5,12),wh=[250,250,244],gr=pick(r,[[60,130,90],[230,225,205],[90,150,160]]);
@@ -126,15 +192,15 @@ function placeSigns(){ // chaque commerce de la carte recoit son enseigne sur le
     for(const[a,c,u,v]of[[1,-1,0,1],[-1,-1,2,1],[-1,1,2,3],[1,1,0,3]]){pos.push(s.mx+dx*a*w/2+s.nx*o,y+c*h/2,s.mz+dz*a*w/2+s.nz*o);uv.push(s.uv[u],s.uv[v]);nor.push(s.nx,.15,s.nz)}
     idx.push(b,b+1,b+2,b,b+2,b+3)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setIndex(idx);
-  signs.push(L.length);return new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}))}
+  signs.push(L.length);const me=new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});me.onBeforeCompile=s=>commun(s,null,{emis:'totalEmissiveRadiance+=diffuseColor.rgb*uNuit*.35;'});return new THREE.Mesh(g,me)}
 // Construit la ville par paquets, du centre vers l'exterieur
 export function* buildCity(scene){
   const cells=new Map(),b=W.b,e=[];let o=0;
   while(o<b.length){const s=o,n=b[o+2];const x=b[o+3]/10,z=b[o+4]/10;o+=3+n*2;const i=Math.floor(x/CH),j=Math.floor(z/CH),k=i+','+j;let c=cells.get(k);if(!c)cells.set(k,c={d:Math.hypot((i+.5)*CH,(j+.5)*CH),l:[]});c.l.push(s)}
   const list=[...cells.values()].sort((a,c)=>a.d-c.d);let done=0;
-  for(let ci=0;ci<list.length;ci++){const c=list[ci],B=new Buf(),r=rng(ci*77+5);
-    for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}oneBuilding(B,b[s],b[s+1],p,r);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
-    if(B.i.length)scene.add(B.mesh(mats.wall))}
+  for(let ci=0;ci<list.length;ci++){const c=list[ci],B=new Buf(),Bd=new Buf(),r=rng(ci*77+5);
+    for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}oneBuilding(B,b[s],b[s+1],p,r,Bd);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
+    for(const[q,det]of[[B,0],[Bd,1]])if(q.i.length){const m=q.mesh(mats.wall);m.userData.det=det;scene.add(m);villes.push(m)}}
   scene.add(placeSigns());yield{p:1,d:99999}
 }
 // ---------- rues

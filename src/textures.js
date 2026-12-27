@@ -7,7 +7,7 @@ export function facadeArray(){
   const L=17,data=new Uint8Array(S*S*4*L),r=rng(7);
   const base=(g,a=1)=>{ // enduit : taches, coulures
     g.fillStyle='#f1eee6';g.fillRect(0,0,S,S);
-    for(let i=0;i<260;i++){g.fillStyle=`rgba(${r()<.5?'90,80,62':'255,255,255'},${r()*.05})`;const w=20+r()*90;g.beginPath();g.ellipse(r()*S,r()*S,w,w*(.3+r()*.6),0,0,7);g.fill()}
+    for(let i=0;i<150;i++){const w=20+r()*95,x=r()*S,y=r()*S,c=r()<.5?'90,80,62':'255,255,255',l=g.createRadialGradient(x,y,0,x,y,w);l.addColorStop(0,`rgba(${c},${.03+r()*.09})`);l.addColorStop(1,`rgba(${c},0)`);g.fillStyle=l;g.fillRect(x-w,y-w,w*2,w*2)}
     for(let i=0;i<26;i++){const x=r()*S,h=40+r()*190,l=g.createLinearGradient(0,0,0,h);l.addColorStop(0,`rgba(70,62,50,${.05+r()*.12})`);l.addColorStop(1,'rgba(70,62,50,0)');g.fillStyle=l;g.fillRect(x,0,3+r()*12,h)}
     const l=g.createLinearGradient(0,S-90,0,S);l.addColorStop(0,'rgba(110,78,50,0)');l.addColorStop(1,'rgba(110,78,50,.28)');g.fillStyle=l;g.fillRect(0,S-90,S,90)};
   const solid=[];// rectangles qui gardent leur propre couleur

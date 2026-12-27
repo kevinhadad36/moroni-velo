@@ -21,6 +21,7 @@ export const kindAt=(x,z)=>W.G[clamp(Math.round((z-W.z0)/W.cell),0,W.nz-1)*W.nx+
 // --- occupation fine (4 m) : 1 batiment, 2 route
 const OC=4;let occ,ow,oh;
 export function initOcc(){ow=Math.ceil((W.x1-W.x0)/OC);oh=Math.ceil((W.z1-W.z0)/OC);occ=new Uint8Array(ow*oh)}
+export const occInfo=()=>({occ,ow,oh,OC});
 export function occAt(x,z){const i=(x-W.x0)/OC|0,j=(z-W.z0)/OC|0;return i<0||j<0||i>=ow||j>=oh?9:occ[j*ow+i]}
 export function occDisc(x,z,r,v){for(let j=(z-r-W.z0)/OC|0;j<=(z+r-W.z0)/OC;j++)for(let i=(x-r-W.x0)/OC|0;i<=(x+r-W.x0)/OC;i++)if(i>=0&&j>=0&&i<ow&&j<oh)occ[j*ow+i]|=v}
 export function occPoly(p){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);b=Math.max(b,p[i]);c=Math.min(c,p[i+1]);d=Math.max(d,p[i+1])}

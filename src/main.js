@@ -1,53 +1,29 @@
 import * as THREE from 'three';
-import {W,loadWorld,initOcc,ground,clamp,lerp,smooth,inPoly,occAt} from './util.js';
-import {initMats,initRoads,buildRoads,buildTerrain,buildCity,buildLandmarks,buildings,nearRoad,roads,U,landmarks,mats} from './city.js';
-import {cloudTex} from './textures.js';
+import {W,loadWorld,initOcc,ground,clamp,lerp,smooth,inPoly,occAt,occInfo} from './util.js';
+import {FX,FXU,chargerFX,conseil,syncU,rendre,miroir,panneau,bakeAO} from './fx.js';
+import {SUN,creerCiel,creerMer,initAmbiance} from './ambiance.js';
+import {initMats,initRoads,buildRoads,buildTerrain,buildCity,buildLandmarks,buildings,nearRoad,roads,U,landmarks,mats,villes} from './city.js';
 import {loadOrtho,updateOrtho,orthoImage} from './ortho.js';
 import {etat as priere,heure,nomHeure,lieu} from './priere.js';
 import {ouvrirLieu,premierLancement} from './lieu.js';
 import {initEco} from './economie.js';
-import {buildVegetation,updateVegetation,buildProps,updatePools,Traffic,far,Kit,T} from './life.js';
+import {buildVegetation,updateVegetation,buildProps,updatePools,Traffic,far,Kit,T,onSlope} from './life.js';
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),touch=matchMedia('(pointer:coarse)').matches;
 const say=(p,t)=>{$('#bar i').style.width=(p*100).toFixed(1)+'%';if(t)$('#step').textContent=t};
-const SUN=new THREE.Vector3(-.62,.6,.36).normalize(),HAZE=new THREE.Color('#c4d3dc');
-let renderer,scene,camera,sun,sea,sky,bike,traffic,props,eco;
+const HAZE=new THREE.Color('#c4d3dc');
+let renderer,scene,camera,sun,sea,sky,bike,traffic,props,eco,hemi,amb,fxp;
 const S={mode:'load',x:0,z:0,a:0,v:0,st:0,lx:0,ly:0,ped:0,wheel:0,y:0,pitch:0,roll:0,t:0,dist:0};
 // ---------- qualite : s'adapte a l'appareil
 const TIERS=[{pr:1.6,sh:2048,R:230},{pr:1.25,sh:1536,R:200},{pr:1,sh:1536,R:170},{pr:.85,sh:1024,R:140},{pr:.7,sh:1024,R:110},{pr:.62,sh:0,R:80}];
 let tier=touch?2:devicePixelRatio>1?1:2,acc=0,frames=0,good=0;
-try{const q=+localStorage.getItem('mv_q');if(localStorage.getItem('mv_q')!==null&&q>=0&&q<6)tier=q}catch{}
+try{const q=+localStorage.getItem('mv_q2');if(localStorage.getItem('mv_q2')!==null&&q>=0&&q<6)tier=q}catch{}
 if(Q.has('q'))tier=+Q.get('q');
-function setTier(k){tier=clamp(k,0,5);const q=TIERS[tier];renderer.setPixelRatio(Math.min(q.pr,devicePixelRatio*(q.pr<1?q.pr:1)));size();if(q.sh!==sun.shadow.mapSize.x&&q.sh){sun.shadow.mapSize.set(q.sh,q.sh);sun.shadow.map?.dispose();sun.shadow.map=null}sun.castShadow=!!q.sh&&S.mode!=='load';try{localStorage.setItem('mv_q',tier)}catch{}}
-function watch(dt){if(S.mode!=='ride'||document.hidden||Q.has('q'))return;acc+=dt;if(++frames<50)return;const m=acc/frames;acc=frames=0;if(m>1/27){good=0;if(tier<5)setTier(tier+1)}else if(m<1/52){if(++good>7&&tier>0){good=-20;setTier(tier-1)}}else good=0}
+function setTier(k){tier=clamp(k,0,5);const q=TIERS[tier];renderer.setPixelRatio(Math.min(q.pr,devicePixelRatio*(q.pr<1?q.pr:1)));size();if(q.sh!==sun.shadow.mapSize.x&&q.sh){sun.shadow.mapSize.set(q.sh,q.sh);sun.shadow.map?.dispose();sun.shadow.map=null}sun.castShadow=!!q.sh&&S.mode!=='load';sun.shadow.needsUpdate=true;if(!FX.perso&&fxp){Object.assign(FX,conseil(tier));syncU();appliquerFX('*')}try{localStorage.setItem('mv_q2',tier)}catch{}}
+// descend apres deux mesures lentes de suite, remonte quand il y a de la marge ; un palier trop lourd n'est retente qu'apres 2 minutes
+let lent=0,grace=0;const echec={};
+function watch(dt){if(S.mode!=='ride'||document.hidden||Q.has('q')){grace=5;acc=frames=0;return}if((grace-=dt)>0)return;acc+=Math.min(dt,.1);if(++frames<50)return;const m=acc/frames;acc=frames=0;
+  if(m>1/28){good=0;if(++lent>1&&tier<5){lent=0;echec[tier]=S.t;setTier(tier+1);grace=1.5}}else{lent=0;if(m<1/38&&tier>0&&!(S.t-echec[tier-1]<120)){if(++good>5){good=0;setTier(tier-1);grace=1.5}}else good=0}}
 function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?82:68;camera.updateProjectionMatrix()}
-// ---------- ciel et mer
-function makeSky(){
-  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{uC:{value:cloudTex()},uT:U.time,uS:{value:SUN},uH:{value:HAZE}},
-    vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader:`varying vec3 d;uniform sampler2D uC;uniform float uT;uniform vec3 uS,uH;void main(){vec3 n=normalize(d);float h=max(n.y,0.);
-vec3 c=mix(uH,vec3(.30,.56,.80),smoothstep(0.,.22,h));c=mix(c,vec3(.085,.25,.56),smoothstep(.15,.9,h));float s=max(dot(n,uS),0.);c+=vec3(1.,.82,.55)*(pow(s,9.)*.16+pow(s,90.)*.35+smoothstep(.9994,.9997,s)*9.);
-if(n.y>.015){vec2 q=n.xz/(n.y+.16);float a=texture2D(uC,q*.13+uT*.0006).a,b=texture2D(uC,q*.31-uT*.0004).a;float k=smoothstep(.25,.95,a*.75+b*.4)*smoothstep(.015,.16,n.y)*.85;c=mix(c,mix(vec3(.72,.77,.83),vec3(1.05,1.02,.97),smoothstep(.2,.9,1.1-a*.55+s*.2)),k);}
-gl_FragColor=vec4(c,1.);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`});const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),m);o.frustumCulled=false;o.renderOrder=-10;return o}
-function makeSea(){
-  const d=new Uint16Array(W.nx*W.nz);for(let i=0;i<d.length;i++)d[i]=THREE.DataUtils.toHalfFloat(W.H[i]);const t=new THREE.DataTexture(d,W.nx,W.nz,THREE.RedFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
-  const m=new THREE.ShaderMaterial({uniforms:{uN:U.noise,uT:U.time,uD:{value:t},uS:{value:SUN},uH:{value:HAZE},uB:{value:new THREE.Vector4(W.x0-8,W.z0-8,W.nx*W.cell,W.nz*W.cell)}},
-    vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader:`varying vec3 p;uniform sampler2D uN,uD;uniform float uT;uniform vec3 uS,uH;uniform vec4 uB;void main(){vec3 v=cameraPosition-p;float D=length(v);v/=D;
-vec2 q=(p.xz-uB.xy)/uB.zw;float dep=40.;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)dep=-texture2D(uD,q).r;
-vec2 a=texture2D(uN,p.xz*.031+uT*vec2(.011,.017)).ba+texture2D(uN,p.zx*.083-uT*vec2(.021,.013)).ba+texture2D(uN,p.xz*.0047+uT*.002).ba-1.505;float f=1./(1.+D*.0022);
-vec3 n=normalize(vec3(a.x*.42*f,1.,a.y*.42*f));float fr=.03+.97*pow(1.-max(dot(n,v),0.),5.);
-float big=texture2D(uN,p.xz*.0011+uT*.0003).g;
-vec3 c=mix(vec3(.07,.46,.47),vec3(.012,.17,.29),smoothstep(.4,7.,dep));c=mix(c,vec3(.008,.085,.19),smoothstep(6.,28.,dep));c*=.85+.35*big;
-vec3 r=reflect(-v,n);vec3 sk=mix(uH,vec3(.16,.38,.68),smoothstep(0.,.5,r.y));c=mix(c,sk,min(fr,.72));
-float sp=pow(max(dot(r,uS),0.),220.);c+=vec3(1.,.9,.7)*sp*2.2;
-float w=texture2D(uN,p.xz*.06+uT*.01).r;float fo=smoothstep(.95,.1,dep+sin(uT*.9+dep*4.+w*6.)*.22-w*.5+.2);c=mix(c,vec3(.93),fo*.8*step(.02,w));
-float fg=1.-exp(-pow(D*.00006,2.));c=mix(c,uH,fg);gl_FragColor=vec4(c,1.);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`});const g=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);const o=new THREE.Mesh(g,m);o.scale.set(9e4,1,9e4);o.position.y=0;o.frustumCulled=false;return o}
 // ---------- velo vu du guidon
 function makeBike(){
   const g=new THREE.Group(),bar=new THREE.Group(),K=new Kit,F=new Kit,blk='#1b1b1d',ch='#c9ccd0',gr='#1f7a4d',sk='#8d6247',sl='#f1ede2';
@@ -57,7 +33,7 @@ function makeBike(){
     A(new THREE.CylinderGeometry(.018,.018,.13,10),blk,T(0,0,-.02,Math.PI/2));A(new THREE.BoxGeometry(.012,.01,.13),ch,T(-s*.012,-.018,.06,.12,-s*.25));
     // main et manche, simplement
     A(new THREE.SphereGeometry(.045,12,9),sk,T(0,.014,-.028,0,0,0,[.92,.62,1.12]));for(let i=0;i<4;i++)A(new THREE.CapsuleGeometry(.0115,.034,3,7),sk,T(s*.024-s*.004,.004,-.062+i*.023,0,0,s*.55));A(new THREE.CapsuleGeometry(.0125,.036,3,7),sk,T(-s*.022,.004,.012,Math.PI/2,-s*.4,0));
-    K.add(new THREE.CylinderGeometry(.036,.052,.34,12),sl,T(s*.345,-.005,-.31,Math.PI/2-.12,-s*.12,0));K.add(new THREE.CylinderGeometry(.03,.034,.06,10),sk,T(s*.325,.03,-.15,Math.PI/2-.12,-s*.2,0))}
+    K.add(new THREE.CylinderGeometry(.036,.075,.95,14),sl,T(s*.375,-.045,-.61,Math.PI/2-.12,-s*.12,0));K.add(new THREE.CylinderGeometry(.03,.034,.06,10),sk,T(s*.325,.03,-.15,Math.PI/2-.12,-s*.2,0))}
   K.add(new THREE.CylinderGeometry(.026,.026,.02,16),'#b9bcc0',T(.09,.045,.02));K.add(new THREE.SphereGeometry(.026,14,7,0,7,0,1.5),'#d8dadd',T(.09,.052,.02));
   K.add(new THREE.BoxGeometry(.2,.12,.012),'#8a5a34',T(0,-.12,.13));for(let i=0;i<4;i++){K.add(new THREE.BoxGeometry(.34,.012,.012),'#9c6b3f',T(0,-.06-i*.045,.33));K.add(new THREE.BoxGeometry(.34,.012,.012),'#9c6b3f',T(0,-.06-i*.045,.11));for(const s of[-1,1])K.add(new THREE.BoxGeometry(.012,.012,.22),'#8a5a34',T(s*.17,-.06-i*.045,.22))}
   for(let i=0;i<9;i++)for(const z of[.11,.33])K.add(new THREE.BoxGeometry(.01,.17,.01),'#8a5a34',T(-.16+i*.04,-.13,z));K.add(new THREE.BoxGeometry(.33,.01,.22),'#7a4e2c',T(0,-.21,.22));
@@ -69,7 +45,7 @@ function makeBike(){
 // ---------- commandes
 const keys={};let joy=null,look=null,brake=false;
 function controls(){
-  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey)return;keys[e.code]=1;if(/Arrow|Space/.test(e.code))e.preventDefault();audio();if(e.code==='KeyM')openMap();if(e.code==='Escape')$('#map').hidden=true;if(e.code==='KeyR')rescue();hint()});
+  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey)return;keys[e.code]=1;if(/Arrow|Space/.test(e.code))e.preventDefault();audio();if(e.code==='KeyM')openMap();if(e.code==='KeyP'&&fxp){fxp.ouvert()?fxp.fermer():fxp.ouvrir()}if(e.code==='Escape'&&fxp)fxp.fermer();if(e.code==='Escape')$('#map').hidden=true;if(e.code==='KeyR')rescue();hint()});
   addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
   const c=$('#view'),st=$('#stick'),kn=$('#stick i');
   c.addEventListener('pointerdown',e=>{audio();c.setPointerCapture(e.pointerId);if(e.pointerType!=='mouse'&&!joy&&e.clientX<innerWidth*.55){joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};st.style.left=e.clientX+'px';st.style.top=e.clientY+'px';st.classList.add('on');hint()}else if(!look)look={id:e.pointerId,x:e.clientX,y:e.clientY}});
@@ -82,9 +58,9 @@ let hinted=0;const hint=()=>{if(S.mode==='ride'&&!hinted){hinted=1;setTimeout(()
 // ---------- son : vent, mer, pneus. Que du bruit naturel, aucune musique
 const snd={on:true};
 function audio(){if(snd.c){if(snd.c.state==='suspended')snd.c.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=snd.c=new C,b=c.createBuffer(1,c.sampleRate*4,c.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.96+(Math.random()*2-1)*.2;d[i]=l}
-  const mk=(type,f,q)=>{const s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=b;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;s.connect(fl).connect(g).connect(c.destination);s.start(0,Math.random()*3);return{g:g.gain,f:fl.frequency}};snd.wind=mk('bandpass',420,.5);snd.sea=mk('lowpass',520,.3);snd.tyre=mk('highpass',1500,.4)}
+  const mk=(type,f,q)=>{const s=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();s.buffer=b;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;s.connect(fl).connect(g).connect(c.destination);s.start(0,Math.random()*3);return{g:g.gain,f:fl.frequency}};snd.wind=mk('bandpass',420,.5);snd.sea=mk('lowpass',520,.3);snd.tyre=mk('highpass',1500,.4);snd.pluie=mk('highpass',900,.2)}
 let seaD=0;
-function sound(t){if(!snd.wind)return;const n=snd.c.currentTime,m=snd.on&&S.mode==='ride'?1:0,v=Math.abs(S.v);snd.wind.g.setTargetAtTime(m*(.015+v*v*.0022),n,.2);snd.wind.f.setTargetAtTime(300+v*45,n,.2);snd.tyre.g.setTargetAtTime(m*v*.007*(S.off?2.2:1),n,.1);snd.sea.g.setTargetAtTime(m*(.03+.42*seaD*(.62+.38*Math.sin(t*.7))),n,.3)}
+function sound(t){if(!snd.wind)return;const n=snd.c.currentTime,m=snd.on&&S.mode==='ride'?1:0,v=Math.abs(S.v);snd.wind.g.setTargetAtTime(m*(.015+v*v*.0022),n,.2);snd.wind.f.setTargetAtTime(300+v*45,n,.2);snd.tyre.g.setTargetAtTime(m*v*.007*(S.off?2.2:1),n,.1);snd.pluie.g.setTargetAtTime(m*FXU.pluie.value*.16,n,.6);snd.sea.g.setTargetAtTime(m*(.03+.42*seaD*(.62+.38*Math.sin(t*.7))),n,.3)}
 // ---------- conduite
 const R0=.42;
 function collide(){let hit=0;for(let it=0;it<3;it++){let moved=false;for(const p of buildings.near(S.x,S.z,2)){const n=p.length;let bd=1e9,bx=0,bz=0;for(let i=0;i<n;i+=2){const j=(i+2)%n,dx=p[j]-p[i],dz=p[j+1]-p[i+1],t=clamp(((S.x-p[i])*dx+(S.z-p[i+1])*dz)/(dx*dx+dz*dz||1),0,1),qx=p[i]+dx*t,qz=p[i+1]+dz*t,d=Math.hypot(S.x-qx,S.z-qz);if(d<bd){bd=d;bx=qx;bz=qz}}
@@ -160,9 +136,14 @@ function shadowRig(){if(!sun.castShadow)return;const h=camera.position.y-ground(
 let ferme=false,prT=0;
 function prieres(){const now=Date.now()+(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?+Q.get('decal')||0:0)*60e3,e=priere(now),b=$('#bande'),o=$('#priere');
   if(e&&e.bientot){const p=e.bientot,mn=Math.max(1,Math.ceil((p.debut-now)/60e3));b.textContent=`La prière de ${p.nom} commence dans ${mn} min (${heure(p.debut)}, ${nomHeure()}). Le jeu s’arrêtera à ce moment-là pour que chacun aille prier, et reprendra vers ${heure(p.fin)}.`;b.hidden=false}else b.hidden=true;document.body.classList.toggle('bande',!b.hidden);
-  ferme=!!(e&&e.ferme);o.hidden=!ferme;if(ferme){const p=e.ferme;$('#pr-t').textContent=`C’est l’heure de la prière de ${p.nom}`;$('#pr-m').innerHTML='';const m=$('#pr-m');m.append(`Va prier, le jeu est en pause jusqu’à `,Object.assign(document.createElement('b'),{textContent:heure(p.fin)}),`, ${nomHeure()}.`);for(const k in keys)keys[k]=0;if(snd.c&&snd.c.state==='running')snd.c.suspend()}else if(snd.c&&snd.c.state==='suspended'&&document.hasFocus())snd.c.resume()}
-const cam0=new THREE.Vector3(-2500,1750,1500),look0=new THREE.Vector3(420,60,-60);let intro=0,last=0,waveT=0;
-function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=now;if(now-prT>1000){prT=now;prieres()}if(ferme)return;const dt=clamp(raw,.001,.05);S.t+=dt;U.time.value=S.t;tick(dt);watch(Math.min(raw,.25))}
+  ferme=!!(e&&e.ferme);o.hidden=!ferme;for(const q of['#ecop','#fxp','#map','#act'])$(q).inert=ferme;if(ferme){const p=e.ferme;$('#pr-t').textContent=`C’est l’heure de la prière de ${p.nom}`;$('#pr-m').innerHTML='';const m=$('#pr-m');m.append(`Va prier, le jeu est en pause jusqu’à `,Object.assign(document.createElement('b'),{textContent:heure(p.fin)}),`, ${nomHeure()}.`);for(const k in keys)keys[k]=0;if(snd.c&&snd.c.state==='running')snd.c.suspend()}else if(snd.c&&snd.c.state==='suspended'&&document.hasFocus())snd.c.resume()}
+// ---------- effets : ce qui ne passe pas par les uniformes
+let matStd=null;
+function appliquerFX(k){
+  if((k==='*'||k==='matiere')&&matStd!==FX.matiere){const av={...mats};matStd=FX.matiere;initMats(matStd);scene.traverse(o=>{for(const q in av){if(o.material===av[q])o.material=mats[q];if(o.customDepthMaterial===av[q])o.customDepthMaterial=mats[q]}})}
+  if(k==='*'||k==='ombres'){const t=FX.ombres?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;if(renderer.shadowMap.type!==t){renderer.shadowMap.type=t;sun.shadow.needsUpdate=true;scene.traverse(o=>{if(o.material)for(const m of[].concat(o.material))m.needsUpdate=true})}}}
+const cam0=new THREE.Vector3(-2500,1750,1500),look0=new THREE.Vector3(420,60,-60);let intro=0,last=0,waveT=0,charge=0,nf=0;
+function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=now;if(now-prT>1000){prT=now;prieres()}if(ferme)return;if(S.mode==='load'){if(now-charge<130)return;charge=now}const dt=clamp(raw,.001,S.mode==='load'?.2:.05);S.t+=dt;U.time.value=S.t;tick(dt);watch(Math.min(raw,.25))}
 function tick(dt){
   if(U.wave.value<waveT)U.wave.value=Math.min(waveT,U.wave.value+dt*Math.max(260,(waveT-U.wave.value)*1.4));
   if(S.mode==='load'){intro+=dt;const k=1-Math.exp(-intro*.03);camera.position.copy(cam0).lerp(P0.set(-900,760,620),k);camera.lookAt(look0)}
@@ -171,26 +152,33 @@ function tick(dt){
   if(eco)eco.update(dt,S.t);
   const h=camera.position.y-Math.max(0,ground(camera.position.x,camera.position.z)),nr=S.mode==='ride'?.12:clamp(h*.05,.3,20);if(Math.abs(camera.near-nr)>nr*.1){camera.near=nr;camera.updateProjectionMatrix()}
   sky.position.copy(camera.position);sea.position.x=camera.position.x;sea.position.z=camera.position.z;
-  if(S.mode!=='load'){const low=S.mode==='ride'||(fly&&fly.t/fly.dur>.45);updateVegetation(S.x,S.z,TIERS[tier].R,low);if(low)updatePools(S.x,S.z);traffic.update(dt,S.x,S.z,S.t,S,S.mode==='fly'&&fly.t<.1);props.wires.visible=h<120;if(S.mode==='ride'){const lim=[5000,4200,3600,2800,2200,1600][tier];for(const m of far)m.visible=m.boundingSphere.center.distanceTo(camera.position)<lim}else for(const m of far)m.visible=true;props.boats.position.y=Math.sin(S.t*1.1)*.08}
+  if(S.mode!=='load'){const low=S.mode==='ride'||(fly&&fly.t/fly.dur>.45);updateVegetation(S.x,S.z,TIERS[tier].R,low);if(low)updatePools(S.x,S.z);traffic.update(dt,S.x,S.z,S.t,S,S.mode==='fly'&&fly.t<.1);props.wires.visible=h<120;if(S.mode==='ride'){const lim=[9000,7000,6000,5000,4000,3000][tier];for(const m of far)m.visible=m.boundingSphere.center.distanceTo(camera.position)<lim;const lb=[9000,6000,4200,3000,2300,1800][tier];for(const m of villes){const b=m.geometry.boundingSphere;m.visible=b.center.distanceTo(camera.position)-b.radius<(m.userData.det?260:lb)}}else{for(const m of far)m.visible=true;for(const m of villes)m.visible=!m.userData.det||h<250}props.boats.position.y=Math.sin(S.t*1.1)*.08;props.dhows.position.y=Math.sin(S.t*.8)*.12}
   if(S.mode!=='load')updateOrtho(camera.position.x,camera.position.z,h<600);
-  shadowRig();sound(S.t);renderer.render(scene,camera)}
+  amb.update(dt,{S,traffic,stalls:props&&props.stalls,h,onSlope});
+  // ombres : redessinées une image sur 2 ou 3 selon l'appareil, elles sont calées sur une grille donc ne tremblent pas
+  if(++nf%[1,1,2,2,3,3][tier]===0||amb.update.pas){shadowRig();sun.shadow.needsUpdate=true;amb.update.pas=false}
+  sound(S.t);camera.updateMatrixWorld();FXU.sunV.value.copy(SUN).transformDirection(camera.matrixWorldInverse);
+  // miroir : les flaques sous le vélo quand c'est mouillé, sinon la mer quand elle est proche
+  const eau=FXU.mouille.value>.15&&S.mode==='ride'?ground(S.x,S.z)+.19:seaD>.02&&h<60?0:null;
+  if(FX.reflets&&S.mode==='ride'&&eau!==null)miroir(renderer,scene,camera,eau,[bike,props.wires,...amb.cacher,...(eau?[]:[sea])],tier<2?.5:.33,eau?170:420);else FXU.refOn.value=0;
+  rendre(renderer,scene,camera,SUN,Math.abs(S.v),S.t,tier,S.mode==='load');if(fxp)fxp.image(dt)}
 const pause=()=>new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=r;c.port2.postMessage(0)}),raf=()=>new Promise(r=>{let d=0;const f=()=>d++||r();requestAnimationFrame(f);setTimeout(f,120)});
 function lieuBouton(){const c=lieu();$('#prlieu').textContent='Lieu des prières : '+(c.choisi?(c.geo?'ma position':c.nom):'à choisir')}
 async function boot(){
   if(premierLancement())ouvrirLieu(()=>{prT=0;lieuBouton()});lieuBouton();$('#prlieu').onclick=()=>ouvrirLieu(()=>{prT=0;lieuBouton()});
   renderer=new THREE.WebGLRenderer({canvas:$('#view'),antialias:true,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.info.autoReset=true;
   scene=new THREE.Scene();scene.fog=new THREE.FogExp2(HAZE,.00006);camera=new THREE.PerspectiveCamera(68,1,8,60000);
-  sun=new THREE.DirectionalLight('#ffe9c8',3.5);sun.castShadow=false;scene.add(sun,sun.target,new THREE.HemisphereLight('#bcd7f2','#a8967a',1.8));setTier(tier);
-  await loadWorld(p=>say(p*.22,'Le relief de Ngazidja'));say(.24,'La photo vue du ciel');await loadOrtho(renderer);initOcc();initMats();
-  buildTerrain(scene);sky=makeSky();sea=makeSea();scene.add(sky,sea);say(.3,'Les rues');requestAnimationFrame(t=>{last=t;frame(t)});await raf();await raf();document.body.classList.add('seen');
+  sun=new THREE.DirectionalLight('#ffe9c8',3.5);sun.castShadow=false;sun.shadow.autoUpdate=false;hemi=new THREE.HemisphereLight('#bcd7f2','#a8967a',1.8);scene.add(sun,sun.target,hemi);setTier(tier);chargerFX(tier);syncU();
+  await loadWorld(p=>say(p*.22,'Le relief de Ngazidja'));say(.24,'La photo vue du ciel');await loadOrtho(renderer);initOcc();matStd=FX.matiere;initMats(matStd);
+  buildTerrain(scene);sky=creerCiel();sea=creerMer();scene.add(sky,sea);amb=initAmbiance({renderer,scene,camera,sun,hemi,ciel:sky});say(.3,'Les rues');requestAnimationFrame(t=>{last=t;frame(t)});await raf();await raf();document.body.classList.add('seen');
   initRoads();await pause();buildRoads(scene);await raf();
-  let t=performance.now();for(const s of buildCity(scene)){waveT=s.d;say(.35+s.p*.4,`${Math.round(s.p*W.nb).toLocaleString('fr-FR')} bâtiments`);if(performance.now()-t>22){await raf();t=performance.now()}}
-  buildLandmarks(scene);await raf();for(const p of buildVegetation(scene)){say(.76+p*.16,'Cocotiers et manguiers');if(performance.now()-t>22){await raf();t=performance.now()}}
-  say(.94,'Marchés, taxis et bateaux');await raf();props=buildProps(scene);traffic=new Traffic(scene);bike=makeBike();bike.visible=false;scene.add(bike);drawMap();places();controls();eco=initEco({scene,S,keys,toast,places:PLACES});say(.98,'On descend');await raf();
+  let t=performance.now();for(const s of buildCity(scene)){waveT=s.d;say(.35+s.p*.4,`${Math.round(s.p*W.nb).toLocaleString('fr-FR')} bâtiments`);if(performance.now()-t>45){await pause();t=performance.now()}}
+  bakeAO(occInfo(),W.x0,W.z0);buildLandmarks(scene);await raf();for(const p of buildVegetation(scene,renderer)){say(.76+p*.16,'Cocotiers et manguiers');if(performance.now()-t>45){await pause();t=performance.now()}}
+  say(.94,'Marchés, taxis et bateaux');await raf();props=buildProps(scene);traffic=new Traffic(scene);bike=makeBike();bike.visible=false;scene.add(bike);amb.preparer();amb.poserLampes(props.lampes);amb.creerFaisceaux(25);drawMap();places();controls();fxp=panneau(appliquerFX,()=>tier,()=>amb.pleuvoir());$('#fxb').onclick=()=>{$('#map').hidden=true;fxp.ouvrir()};appliquerFX('*');eco=initEco({scene,S,keys,toast,places:PLACES});say(.98,'On descend');await raf();
   let st=startPose();if(Q.has('pos')){const p=Q.get('pos').split(',').map(Number);st=p}
   while(U.wave.value<3200)await raf();say(1);
   document.body.classList.add('ready');S.mode='fly';sun.castShadow=!!TIERS[tier].sh;
   if(Q.has('pos')){flyTo(...st,.2)}else flyTo(...st,8.5);
-  window.G={S,eco,props,camera,renderer,scene,W,goTo,PLACES,keys,tick,TIERS,setTier,get tier(){return tier},landmarks,nearRoad,flyTo,traffic,occAt,far};}
+  window.G={S,eco,amb,FX,FXU,appliquerFX,syncU,props,camera,renderer,scene,W,goTo,PLACES,keys,tick,TIERS,setTier,get tier(){return tier},landmarks,nearRoad,flyTo,traffic,occAt,far};}
 function startPose(){const l=landmarks.find(l=>l.k===20);let best=null,bs=-1e9;for(let a=0;a<6.28;a+=.13)for(const d of[40,50,60,75,90,105]){const r=nearRoad(l.cx+Math.cos(a)*d,l.cz+Math.sin(a)*d,14,1);if(!r)continue;const to=Math.atan2(l.cx-r.x,l.cz-r.z);let h=Math.atan2(r.s.dx,r.s.dz);if(Math.cos(h-to)<0)h+=Math.PI;let bl=0;for(let t=.1;t<.85;t+=.05)if(occAt(lerp(r.x,l.cx,t),lerp(r.z,l.cz,t))&1)bl++;const D=Math.hypot(l.cx-r.x,l.cz-r.z);const s=Math.cos(h-to)*7-bl*.6-(D<32?3:0)-(r.s.c?0:.0);if(s>bs){bs=s;best=[r.x,r.z,h]}}const[x,z,h]=best;return[x-Math.cos(h)*1.2,z+Math.sin(h)*1.2,h]}
 boot().catch(e=>{console.error(e);$('#step').textContent=/WebGL/i.test(e.message)?'Ce navigateur ne sait pas afficher la 3D. Essaie avec Chrome ou Safari à jour.':'Le chargement a échoué. Vérifie ta connexion et recharge la page.';$('#bar').style.display='none'});
