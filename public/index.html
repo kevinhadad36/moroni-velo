@@ -41,6 +41,32 @@
 body.bande #where,body.bande #mini,body.bande #toast{top:calc(58px + env(safe-area-inset-top,0px))}
 #priere{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 35%,#1f4a3c,#0d1f1a);text-align:center}
 #priere div{max-width:560px}#priere h2{margin:0 0 12px;font-size:clamp(28px,5vw,44px);line-height:1.1;font-weight:800;color:#f3c659}#priere p{margin:0 0 10px;font-size:18px;opacity:.92}#priere b{font-variant-numeric:tabular-nums}
+#lieu{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:18px;background:#0c1d24e6;overflow:auto}
+.lieu-in{width:min(100%,560px);max-height:100%;overflow:auto;background:#14252e;border-radius:16px;padding:22px;box-shadow:0 10px 40px #0008;display:flex;flex-direction:column;gap:12px}
+.lieu-in h2{margin:0;font-size:28px;font-weight:800;color:var(--gold)}.lieu-in p{margin:0}.lieu-in small{opacity:.7}
+.lieu-in button{font:600 15px Figtree,sans-serif;color:var(--ink);background:#ffffff1c;border:0;border-radius:10px;padding:11px 12px;cursor:pointer;min-height:44px}.lieu-in button:hover{background:#ffffff33}.lieu-in button.on{background:var(--gold);color:#1c2a30}.lieu-in button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.lieu-geo{background:#1f7a4d!important;font-weight:700!important}.lieu-msg:empty{display:none}.lieu-msg{color:var(--gold)}
+.lieu-villes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.lieu-etat{background:#ffffff12;border-radius:10px;padding:10px 12px}
+.lieu-in details{background:#ffffff0d;border-radius:10px;padding:10px 12px}.lieu-in summary{cursor:pointer;font-weight:700}.lieu-in details[open]>*+*{margin-top:10px}
+.lieu-meth{display:flex;gap:8px;flex-wrap:wrap}.lieu-adj{display:grid;grid-template-columns:1fr 44px 70px 44px;gap:6px;align-items:center}.lieu-adj b{text-align:center;font-variant-numeric:tabular-nums}
+.lieu-ok{background:var(--gold)!important;color:#1c2a30!important;font-weight:800!important}
+#eco{left:max(18px,env(safe-area-inset-left));top:calc(max(16px,env(safe-area-inset-top)) + 64px);display:flex;gap:6px;flex-wrap:wrap;max-width:min(60vw,460px);text-shadow:none}
+#eco span,#eco button{background:var(--panel);border-radius:999px;padding:5px 12px;font:700 14px Figtree,sans-serif;color:var(--ink);border:0;font-variant-numeric:tabular-nums}#eco .eco-a{color:var(--gold)}#eco .eco-b{color:#8fe0a8}#eco button{cursor:pointer;background:#ffffff26}#eco button:hover{background:#ffffff40}
+body.bande #eco{top:calc(58px + env(safe-area-inset-top,0px) + 64px)}
+#guide{left:50%;transform:translateX(-50%);top:calc(max(16px,env(safe-area-inset-top)) + 0px);background:var(--panel);border-radius:12px;padding:8px 14px;max-width:min(52vw,520px);font-size:14px;text-shadow:none;pointer-events:none;text-align:center}#guide b{color:var(--gold)}
+body.bande #guide{top:calc(58px + env(safe-area-inset-top,0px))}
+#act{left:50%;transform:translateX(-50%);bottom:calc(92px + var(--safe-b));background:var(--gold);color:#1c2a30;border:0;border-radius:999px;padding:14px 24px;font:800 17px Figtree,sans-serif;box-shadow:0 4px 18px #0006;cursor:pointer;text-shadow:none;max-width:90vw}#act.off{background:#14252ed9;color:var(--ink);cursor:default}
+#ecop{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:16px;background:#0c1d24b3}
+.ecop-in{width:min(100%,620px);max-height:100%;overflow:auto;background:#14252e;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px #0008}
+.ecop-h{display:flex;align-items:center;gap:12px}.ecop-h h2{flex:1;margin:0;font-size:24px;font-weight:800;color:var(--gold)}.ecop-in h3{margin:8px 0 0;font-size:19px}.ecop-in p{margin:0}.ecop-in small{opacity:.75}
+.ecop-in button{font:700 15px Figtree,sans-serif;color:var(--ink);background:#ffffff1c;border:0;border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer}.ecop-in button:hover{background:#ffffff33}.ecop-in button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.ecop-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#ffffff0d;border-radius:10px;padding:8px 10px}.ecop-l span{flex:1;min-width:150px;font-weight:600}.ecop-l.perdu span{color:var(--gold)}
+.ecop-l small.ok{color:#8fe0a8;opacity:1}.ecop-l small.moy{color:var(--gold);opacity:1}.ecop-l small.ko{color:#ff8a7a;opacity:1}
+.ecop-go{background:var(--gold)!important;color:#1c2a30!important}.ecop-s{opacity:.8;font-size:14px}.ecop-reset{align-self:flex-start;background:transparent!important;text-decoration:underline;opacity:.75}
+.ecop-conf{background:#5a1f1a;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}.ecop-danger{background:#c0392b!important}
+.ecop-in-nom{font:600 16px Figtree,sans-serif;padding:12px;border-radius:10px;border:2px solid #ffffff40;background:#0c1d24;color:var(--ink)}
+@media (pointer:coarse){#act{bottom:calc(210px + var(--safe-b));padding:18px 28px;font-size:18px}#guide{top:auto;bottom:calc(270px + var(--safe-b));max-width:86vw}#eco span,#eco button{font-size:13px;padding:5px 10px}}
+@media(max-width:700px){#guide{max-width:88vw;font-size:13px}}
 </style>
 </head>
 <body>
@@ -50,11 +76,14 @@ body.bande #where,body.bande #mini,body.bande #toast{top:calc(58px + env(safe-ar
 <canvas class="hud" id="mini" width="264" height="264" role="button" tabindex="0" aria-label="Ouvrir la carte"></canvas>
 <div class="hud" id="speed"><div id="kmh">0</div>km/h</div>
 <div class="hud" id="help"><span class="k"><b>Flèches ou ZQSD</b> pour rouler, <b>Maj</b> pour sprinter, <b>Espace</b> pour freiner. Glisse la souris pour regarder. <b>M</b> ouvre la carte.</span><span class="t"><b>Pouce gauche</b> : pousse vers l’avant pour pédaler, sur les côtés pour tourner. Glisse à droite pour regarder. Touche la carte pour choisir un lieu.</span></div>
+<div class="hud" id="eco"></div><div class="hud" id="guide" hidden></div><button class="hud" id="act" hidden></button>
 <div class="hud" id="stick"><i></i></div><button class="hud" id="brake">Frein</button>
 <div id="toast" role="status"></div>
 <div id="bande" role="status" hidden></div>
+<div id="ecop" role="dialog" aria-modal="true" hidden></div>
+<div id="lieu" role="dialog" aria-modal="true" aria-label="Lieu des prières" hidden></div>
 <div id="priere" role="alert" hidden><div><h2 id="pr-t"></h2><p id="pr-m"></p><p>Le jeu reprendra tout seul, à l’endroit où tu étais.</p></div></div>
-<div id="map" hidden><canvas id="big"></canvas><div id="side"><h2>Où veux-tu aller ?</h2><p>Choisis un lieu, ou touche n’importe quel point de la carte.</p><div id="list"></div><div id="foot"><button id="snd">Son activé</button><button id="close">Reprendre la balade</button></div><small>Carte © les contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relief : Terrain Tiles (Mapzen, SRTM). Photo aérienne 2017 : projet AMCC (Union européenne), <a href="https://openaerialmap.org/" target="_blank" rel="noopener">OpenAerialMap</a>, CC-BY 4.0. Bâtiments complétés : Overture Maps (Google Open Buildings, Microsoft), ODbL/CC-BY.</small></div></div>
+<div id="map" hidden><canvas id="big"></canvas><div id="side"><h2>Où veux-tu aller ?</h2><p>Choisis un lieu, ou touche n’importe quel point de la carte.</p><div id="list"></div><div id="foot"><button id="prlieu">Lieu des prières</button><button id="snd">Son activé</button><button id="close">Reprendre la balade</button></div><small>Carte © les contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relief : Terrain Tiles (Mapzen, SRTM). Photo aérienne 2017 : projet AMCC (Union européenne), <a href="https://openaerialmap.org/" target="_blank" rel="noopener">OpenAerialMap</a>, CC-BY 4.0. Bâtiments complétés : Overture Maps (Google Open Buildings, Microsoft), ODbL/CC-BY.</small></div></div>
 <script type="module" src="./jeu.js"></script>
 </body>
 </html>

@@ -3,12 +3,14 @@ import {W,loadWorld,initOcc,ground,clamp,lerp,smooth,inPoly,occAt} from './util.
 import {initMats,initRoads,buildRoads,buildTerrain,buildCity,buildLandmarks,buildings,nearRoad,roads,U,landmarks,mats} from './city.js';
 import {cloudTex} from './textures.js';
 import {loadOrtho,updateOrtho,orthoImage} from './ortho.js';
-import {etat as priere,heure} from './priere.js';
+import {etat as priere,heure,nomHeure,lieu} from './priere.js';
+import {ouvrirLieu,premierLancement} from './lieu.js';
+import {initEco} from './economie.js';
 import {buildVegetation,updateVegetation,buildProps,updatePools,Traffic,far,Kit,T} from './life.js';
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),touch=matchMedia('(pointer:coarse)').matches;
 const say=(p,t)=>{$('#bar i').style.width=(p*100).toFixed(1)+'%';if(t)$('#step').textContent=t};
 const SUN=new THREE.Vector3(-.62,.6,.36).normalize(),HAZE=new THREE.Color('#c4d3dc');
-let renderer,scene,camera,sun,sea,sky,bike,traffic,props;
+let renderer,scene,camera,sun,sea,sky,bike,traffic,props,eco;
 const S={mode:'load',x:0,z:0,a:0,v:0,st:0,lx:0,ly:0,ped:0,wheel:0,y:0,pitch:0,roll:0,t:0,dist:0};
 // ---------- qualite : s'adapte a l'appareil
 const TIERS=[{pr:1.6,sh:2048,R:230},{pr:1.25,sh:1536,R:200},{pr:1,sh:1536,R:170},{pr:.85,sh:1024,R:140},{pr:.7,sh:1024,R:110},{pr:.62,sh:0,R:80}];
@@ -136,6 +138,7 @@ let mapV;
 function openMap(){if(S.mode!=='ride')return;$('#map').hidden=false;const c=$('#big'),r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio);c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d'),k=Math.min(c.width/mapC.width,c.height/mapC.height),ox=(c.width-mapC.width*k)/2,oy=(c.height-mapC.height*k)/2;mapV={k,ox,oy,d};g.fillStyle='rgb(70,122,141)';g.fillRect(0,0,c.width,c.height);g.drawImage(mapC,ox,oy,mapC.width*k,mapC.height*k);
   const X=x=>ox+(x-W.x0)/MS*k,Y=z=>oy+(z-W.z0)/MS*k;g.font=`600 ${12*d}px Figtree,"Segoe UI",sans-serif`;g.textAlign='center';g.lineJoin='round';const boxes=[];
   for(const p of PLACES){const x=X(p.x),y=Y(p.z);g.fillStyle='#c0392b';g.strokeStyle='#fff';g.lineWidth=2*d;g.beginPath();g.arc(x,y,5*d,0,7);g.fill();g.stroke();const w=g.measureText(p.n).width,b=[x-w/2,y-20*d,x+w/2,y-6*d];if(boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;boxes.push(b);g.lineWidth=3.5*d;g.strokeText(p.n,x,y-9*d);g.fillStyle='#2b2620';g.fillText(p.n,x,y-9*d)}
+  if(eco)for(const m of eco.marques()){const x=X(m.x),y=Y(m.z);g.fillStyle=m.c;g.strokeStyle='#1c2a30';g.lineWidth=2.5*d;g.beginPath();g.arc(x,y,7*d,0,7);g.fill();g.stroke();g.lineWidth=3.5*d;g.strokeStyle='#fff';g.strokeText(m.n,x,y+22*d);g.fillStyle='#2b2620';g.fillText(m.n,x,y+22*d)}
   g.save();g.translate(X(S.x),Y(S.z));g.rotate(Math.PI-S.a);g.fillStyle='#17324a';g.strokeStyle='#fff';g.beginPath();g.moveTo(0,-11*d);g.lineTo(7*d,8*d);g.lineTo(0,4*d);g.lineTo(-7*d,8*d);g.closePath();g.stroke();g.fill();g.restore()}
 const PLACES=[];
 function places(){const f=(n,re,look,info)=>{const p=W.pois.find(q=>re.test(q[1]));if(p)PLACES.push({n,x:p[2],z:p[3],look,info})};
@@ -153,11 +156,11 @@ function hud(dt){hudT+=dt;$('#kmh').textContent=Math.round(Math.abs(S.v)*3.6);if
 // ---------- demarrage
 function shadowRig(){if(!sun.castShadow)return;const h=camera.position.y-ground(camera.position.x,camera.position.z),R=clamp(45+h*1.3,58,1500),c=sun.shadow.camera;const f=P0.set(0,0,-1).applyQuaternion(camera.quaternion);f.y=0;f.normalize();let x=camera.position.x+f.x*R*.68,z=camera.position.z+f.z*R*.68;const px=2*R/sun.shadow.mapSize.x*4;x=Math.round(x/px)*px;z=Math.round(z/px)*px;const y=ground(x,z);
   if(Math.abs(c.right-R)>R*.02){c.left=c.bottom=-R;c.right=c.top=R;c.near=1;c.far=R*6+600;c.updateProjectionMatrix()}sun.shadow.normalBias=clamp(R*.0016,.05,1.2);sun.target.position.set(x,y,z);sun.position.copy(SUN).multiplyScalar(R*3+200).add(sun.target.position);sun.target.updateMatrixWorld()}
-// ---------- heures de priere : bande jaune 10 min avant, jeu ferme pendant la priere (heure de Moroni)
+// ---------- heures de priere : bande jaune 10 min avant, jeu ferme pendant la priere (heure du lieu du joueur)
 let ferme=false,prT=0;
 function prieres(){const now=Date.now()+(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?+Q.get('decal')||0:0)*60e3,e=priere(now),b=$('#bande'),o=$('#priere');
-  if(e&&e.bientot){const p=e.bientot,mn=Math.max(1,Math.ceil((p.debut-now)/60e3));b.textContent=`La prière de ${p.nom} commence dans ${mn} min (${heure(p.debut)}, heure de Moroni). Le jeu s’arrêtera à ce moment-là pour que chacun aille prier, et reprendra vers ${heure(p.fin)}.`;b.hidden=false}else b.hidden=true;document.body.classList.toggle('bande',!b.hidden);
-  ferme=!!(e&&e.ferme);o.hidden=!ferme;if(ferme){const p=e.ferme;$('#pr-t').textContent=`C’est l’heure de la prière de ${p.nom}`;$('#pr-m').innerHTML='';const m=$('#pr-m');m.append(`Va prier, le jeu est en pause jusqu’à `,Object.assign(document.createElement('b'),{textContent:heure(p.fin)}),`, heure de Moroni.`);for(const k in keys)keys[k]=0;if(snd.c&&snd.c.state==='running')snd.c.suspend()}else if(snd.c&&snd.c.state==='suspended'&&document.hasFocus())snd.c.resume()}
+  if(e&&e.bientot){const p=e.bientot,mn=Math.max(1,Math.ceil((p.debut-now)/60e3));b.textContent=`La prière de ${p.nom} commence dans ${mn} min (${heure(p.debut)}, ${nomHeure()}). Le jeu s’arrêtera à ce moment-là pour que chacun aille prier, et reprendra vers ${heure(p.fin)}.`;b.hidden=false}else b.hidden=true;document.body.classList.toggle('bande',!b.hidden);
+  ferme=!!(e&&e.ferme);o.hidden=!ferme;if(ferme){const p=e.ferme;$('#pr-t').textContent=`C’est l’heure de la prière de ${p.nom}`;$('#pr-m').innerHTML='';const m=$('#pr-m');m.append(`Va prier, le jeu est en pause jusqu’à `,Object.assign(document.createElement('b'),{textContent:heure(p.fin)}),`, ${nomHeure()}.`);for(const k in keys)keys[k]=0;if(snd.c&&snd.c.state==='running')snd.c.suspend()}else if(snd.c&&snd.c.state==='suspended'&&document.hasFocus())snd.c.resume()}
 const cam0=new THREE.Vector3(-2500,1750,1500),look0=new THREE.Vector3(420,60,-60);let intro=0,last=0,waveT=0;
 function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=now;if(now-prT>1000){prT=now;prieres()}if(ferme)return;const dt=clamp(raw,.001,.05);S.t+=dt;U.time.value=S.t;tick(dt);watch(Math.min(raw,.25))}
 function tick(dt){
@@ -165,13 +168,16 @@ function tick(dt){
   if(S.mode==='load'){intro+=dt;const k=1-Math.exp(-intro*.03);camera.position.copy(cam0).lerp(P0.set(-900,760,620),k);camera.lookAt(look0)}
   else if(S.mode==='fly')flight(dt);
   if(S.mode==='ride'){const n=Math.ceil(dt/.02);for(let i=0;i<n;i++)ride(dt/n);poseBike();rideCam(camera.position,camera.quaternion);hud(dt)}
+  if(eco)eco.update(dt,S.t);
   const h=camera.position.y-Math.max(0,ground(camera.position.x,camera.position.z)),nr=S.mode==='ride'?.12:clamp(h*.05,.3,20);if(Math.abs(camera.near-nr)>nr*.1){camera.near=nr;camera.updateProjectionMatrix()}
   sky.position.copy(camera.position);sea.position.x=camera.position.x;sea.position.z=camera.position.z;
   if(S.mode!=='load'){const low=S.mode==='ride'||(fly&&fly.t/fly.dur>.45);updateVegetation(S.x,S.z,TIERS[tier].R,low);if(low)updatePools(S.x,S.z);traffic.update(dt,S.x,S.z,S.t,S,S.mode==='fly'&&fly.t<.1);props.wires.visible=h<120;if(S.mode==='ride'){const lim=[5000,4200,3600,2800,2200,1600][tier];for(const m of far)m.visible=m.boundingSphere.center.distanceTo(camera.position)<lim}else for(const m of far)m.visible=true;props.boats.position.y=Math.sin(S.t*1.1)*.08}
   if(S.mode!=='load')updateOrtho(camera.position.x,camera.position.z,h<600);
   shadowRig();sound(S.t);renderer.render(scene,camera)}
 const pause=()=>new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=r;c.port2.postMessage(0)}),raf=()=>new Promise(r=>{let d=0;const f=()=>d++||r();requestAnimationFrame(f);setTimeout(f,120)});
+function lieuBouton(){const c=lieu();$('#prlieu').textContent='Lieu des prières : '+(c.choisi?(c.geo?'ma position':c.nom):'à choisir')}
 async function boot(){
+  if(premierLancement())ouvrirLieu(()=>{prT=0;lieuBouton()});lieuBouton();$('#prlieu').onclick=()=>ouvrirLieu(()=>{prT=0;lieuBouton()});
   renderer=new THREE.WebGLRenderer({canvas:$('#view'),antialias:true,powerPreference:'high-performance'});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.info.autoReset=true;
   scene=new THREE.Scene();scene.fog=new THREE.FogExp2(HAZE,.00006);camera=new THREE.PerspectiveCamera(68,1,8,60000);
   sun=new THREE.DirectionalLight('#ffe9c8',3.5);sun.castShadow=false;scene.add(sun,sun.target,new THREE.HemisphereLight('#bcd7f2','#a8967a',1.8));setTier(tier);
@@ -180,11 +186,11 @@ async function boot(){
   initRoads();await pause();buildRoads(scene);await raf();
   let t=performance.now();for(const s of buildCity(scene)){waveT=s.d;say(.35+s.p*.4,`${Math.round(s.p*W.nb).toLocaleString('fr-FR')} bâtiments`);if(performance.now()-t>22){await raf();t=performance.now()}}
   buildLandmarks(scene);await raf();for(const p of buildVegetation(scene)){say(.76+p*.16,'Cocotiers et manguiers');if(performance.now()-t>22){await raf();t=performance.now()}}
-  say(.94,'Marchés, taxis et bateaux');await raf();props=buildProps(scene);traffic=new Traffic(scene);bike=makeBike();bike.visible=false;scene.add(bike);drawMap();places();controls();say(.98,'On descend');await raf();
+  say(.94,'Marchés, taxis et bateaux');await raf();props=buildProps(scene);traffic=new Traffic(scene);bike=makeBike();bike.visible=false;scene.add(bike);drawMap();places();controls();eco=initEco({scene,S,keys,toast,places:PLACES});say(.98,'On descend');await raf();
   let st=startPose();if(Q.has('pos')){const p=Q.get('pos').split(',').map(Number);st=p}
   while(U.wave.value<3200)await raf();say(1);
   document.body.classList.add('ready');S.mode='fly';sun.castShadow=!!TIERS[tier].sh;
   if(Q.has('pos')){flyTo(...st,.2)}else flyTo(...st,8.5);
-  window.G={S,props,camera,renderer,scene,W,goTo,PLACES,keys,tick,TIERS,setTier,get tier(){return tier},landmarks,nearRoad,flyTo,traffic,occAt,far};}
+  window.G={S,eco,props,camera,renderer,scene,W,goTo,PLACES,keys,tick,TIERS,setTier,get tier(){return tier},landmarks,nearRoad,flyTo,traffic,occAt,far};}
 function startPose(){const l=landmarks.find(l=>l.k===20);let best=null,bs=-1e9;for(let a=0;a<6.28;a+=.13)for(const d of[40,50,60,75,90,105]){const r=nearRoad(l.cx+Math.cos(a)*d,l.cz+Math.sin(a)*d,14,1);if(!r)continue;const to=Math.atan2(l.cx-r.x,l.cz-r.z);let h=Math.atan2(r.s.dx,r.s.dz);if(Math.cos(h-to)<0)h+=Math.PI;let bl=0;for(let t=.1;t<.85;t+=.05)if(occAt(lerp(r.x,l.cx,t),lerp(r.z,l.cz,t))&1)bl++;const D=Math.hypot(l.cx-r.x,l.cz-r.z);const s=Math.cos(h-to)*7-bl*.6-(D<32?3:0)-(r.s.c?0:.0);if(s>bs){bs=s;best=[r.x,r.z,h]}}const[x,z,h]=best;return[x-Math.cos(h)*1.2,z+Math.sin(h)*1.2,h]}
 boot().catch(e=>{console.error(e);$('#step').textContent=/WebGL/i.test(e.message)?'Ce navigateur ne sait pas afficher la 3D. Essaie avec Chrome ou Safari à jour.':'Le chargement a échoué. Vérifie ta connexion et recharge la page.';$('#bar').style.display='none'});
