@@ -1,6 +1,7 @@
 import {POSE_GLSL,uPose} from './corps.js';
 import * as THREE from 'three';
 import {decouper} from './quai.js';
+import {MORONI} from './regions.js';
 import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,inPoly,Hash,lerp} from './util.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
 import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
@@ -156,7 +157,7 @@ function oneBuilding(B,k,lv,p,r,Bd){
   buildings.add(p,Math.min(...p.filter((_,i)=>!(i&1))),Math.min(...p.filter((_,i)=>i&1)),Math.max(...p.filter((_,i)=>!(i&1))),Math.max(...p.filter((_,i)=>i&1)));occPoly(p);
   if(k<20&&hi-lo>1.4)hi=lo+1.4+(hi-lo-1.4)*.35;
   if(k>=20){landmarks.push({k,p,g:hi,cx,cz});return}
-  const dc=Math.hypot(cx,cz),medina=dc<330&&cx<230;
+  const dc=Math.hypot(cx,cz),medina=MORONI&&dc<330&&cx<230;
   const town=dc<1500;
   if(!lv)lv=k===3?1+(ar>140):k===7||k===5?1:k===6||k===4?2:k===2?1+(r()<.55)+(r()<.2):ar<45?1:r()<(medina?.3:town?.52:.72)?1:r()<.82?2:3;
   let st=k===2?1:k===3?2:k===4||k===6?3:k===5||k===7?4:medina?5:r()<.09?6:0;

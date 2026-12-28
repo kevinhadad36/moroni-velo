@@ -1,5 +1,6 @@
 // Le front de mer de Badjanani et Mtsangani : un vrai quai a bord droit, trace sur la photo aerienne de 2017.
 // Le relief de la carte (mailles de 16 m) faisait une pente d'herbe : ici la terre et le fond de l'eau sont deux couches, separees par LIGNE.
+import {MORONI} from './regions.js';
 import * as THREE from 'three';
 import {W,ground,clamp,lerp,inPoly} from './util.js';
 import {Kit} from './modeles.js';
@@ -14,7 +15,7 @@ const segs=[];for(let i=1;i<LIGNE.length;i++){const[ax,az]=LIGNE[i-1],[bx,bz]=LI
 for(const s of segs){const x=s.ax+s.dx/2+s.nx*.4,z=s.az+s.dz/2+s.nz*.4;if(inPoly(MER,x,z)){s.nx=-s.nx;s.nz=-s.nz}}
 // distance au bord : positive sur la terre, negative au-dessus de l'eau
 export function bord(x,z){let b=null,bd=1e9,bt=0;for(const s of segs){const t=clamp(((x-s.ax)*s.dx+(z-s.az)*s.dz)/(s.l*s.l),0,1),d=(s.ax+s.dx*t-x)**2+(s.az+s.dz*t-z)**2;if(d<bd){bd=d;b=s;bt=t}}return{d:Math.sqrt(bd)*(inPoly(MER,x,z)?-1:1),s:b,x:b.ax+b.dx*bt,z:b.az+b.dz*bt}}
-export const pres=(x,z)=>x>-130&&x<82&&z>-116&&z<120;
+export const pres=(x,z)=>MORONI&&x>-130&&x<82&&z>-116&&z<120;
 // hauteur du muret sous les pieds
 export function muret(x,z){if(!pres(x,z))return 0;const b=bord(x,z);return b.d>=0&&b.d<=MURET.l&&b.s.i>=MURET.debut?MURET.h:0}
 

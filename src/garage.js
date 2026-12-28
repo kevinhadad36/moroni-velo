@@ -6,6 +6,7 @@ import {nearRoad,roads,nodes,key,at,mats} from './city.js';
 import {T,Kit,libreMur,obstacle} from './life.js';
 import {a25} from './economie.js';
 import {VEH} from './conduite.js';
+import {MORONI} from './regions.js';
 import {motoExt,auto} from './vehicules.js';
 export const CATALOGUE={
   moto:{prix:22500,bien:60,permis:'moto',avant:'velo',txt:'Deux fois plus rapide que le vélo. Des livraisons plus longues et mieux payées.',sac:20},
@@ -18,7 +19,7 @@ export const PERMIS={moto:{nom:'Permis moto',prix:2500,veh:'moto',n:7},auto:{nom
 const CLIENTS=['Fatima','Said','Mariama','Ali','Zaharia','Nassur','Echata','Ibrahim','Rachida','Moussa','Halima','Abdou','Faouzia','Hamada'];
 const COLIS=['des médicaments','un sac de riz','des cahiers d’école','du poisson frais','un gâteau de fête','des tissus','des mangues','une pièce de moto','un repas chaud','du pain'];
 export function initGarage({scene,aller,S,eco,places,toast,conduite,son,keys,secours}){let deb=0;
-  const E=()=>eco.etat(),r=Math.random,volo=places.find(p=>/Volo/.test(p.n)),kmf=eco.kmf;let g=null,job=null,offre=0,essai=null;
+  const E=()=>eco.etat(),r=Math.random,volo=places.find(p=>p.marche||/Volo/.test(p.n)),kmf=eco.kmf;let g=null,job=null,offre=0,essai=null;
   // ---------- le garage : un hangar ouvert au bord d'une rue, pas loin du marché
   {let best=null,bs=1e9;for(const R of roads){if(R.c>1||R.len<20)continue;for(let s=8;s<R.len-8;s+=9){const o=at(R,s),d=Math.hypot(o.x-volo.x,o.z-volo.z);if(d<150||d>520)continue;for(const sd of[1,-1]){const nx=o.dz*sd,nz=-o.dx*sd,D=R.w/2+5.2,x=o.x+nx*D,z=o.z+nz*D;const sc=Math.abs(d-210)+Math.abs(ground(x,z)-ground(o.x,o.z))*40;if(sc>=bs)continue;let ok=true;for(const u of[-5,-2.5,0,2.5,5])for(const v of[-3.2,0,3.2])if(!libreMur(x+o.dx*u+nx*v,z+o.dz*u+nz*v,.7)||occAt(x+o.dx*u+nx*v,z+o.dz*u+nz*v)&1)ok=false;const q=nearRoad(x,z,5,3);if(q)ok=false;if(ok){bs=sc;best={x,z,a:Math.atan2(-nx,-nz),px:o.x+nx*(R.w/2-1.2),pz:o.z+nz*(R.w/2-1.2),pa:Math.atan2(o.dx,o.dz)}}}}}
     g=best;if(g){const y=Math.max(ground(g.x,g.z),ground(g.px,g.pz)-.2),K=new Kit,B=(a,b,c,col,m)=>K.add(new THREE.BoxGeometry(a,b,c),col,m);
@@ -30,7 +31,7 @@ export function initGarage({scene,aller,S,eco,places,toast,conduite,son,keys,sec
       grp.position.set(g.x,y,g.z);grp.rotation.y=g.a;scene.add(grp);obstacle({x:g.x,z:g.z,a:g.a,hx:5.2,hz:3.1});g.pose=[g.px,g.pz,g.pa]}}
   // ---------- mode concepteur (adresse du jeu suivie de ?concepteur) : une voiture d'essai cachée derrière la douane, sans payer
   const conc=(()=>{try{const q=new URLSearchParams(location.search).get('concepteur');if(q!==null)localStorage.setItem('mv_concepteur',q==='0'?'0':'1');return localStorage.getItem('mv_concepteur')==='1'}catch{return false}})();let cache=null;
-  if(conc){const X=-366,Z=249,A=Math.PI/2,grp=new THREE.Group(),K=new Kit,B=(a,b,c,col,m)=>K.add(new THREE.BoxGeometry(a,b,c),col,m),bas=(x,z)=>ground(x,z);
+  if(conc&&MORONI){const X=-366,Z=249,A=Math.PI/2,grp=new THREE.Group(),K=new Kit,B=(a,b,c,col,m)=>K.add(new THREE.BoxGeometry(a,b,c),col,m),bas=(x,z)=>ground(x,z);
     for(const[x,z,a,col,f]of[[X-5.2,Z-.4,0,'#2f6f8f','#285f7b'],[X-.6,Z+3.6,Math.PI/2,'#a4452c','#8d3a25']]){const y=bas(x,z)+1.3,M=(dx,dy,dz)=>T(x,y,z,0,a,0).multiply(T(dx,dy,dz));B(2.44,2.6,6.06,col,M(0,0,0));for(let i=-9;i<=9;i++)for(const s of[-1,1])B(.05,2.3,.14,f,M(s*1.235,0,i*.31));for(const s of[-1,1])B(.05,2.4,.05,'#d9d9d2',M(s*.25,0,3.06));obstacle({x,z,a,hx:1.25,hz:3.05})}
     const m=new THREE.Mesh(K.geo(),mats.solid);m.castShadow=m.receiveShadow=true;grp.add(m);const au=new THREE.InstancedMesh(auto('puce'),mats.solid,1);au.setMatrixAt(0,T(X,bas(X,Z)+.02,Z,0,A,0));au.setColorAt(0,new THREE.Color('#2e8b57'));au.castShadow=au.receiveShadow=true;au.frustumCulled=false;grp.add(au);scene.add(grp);
     const essais=()=>{const e=E();e.essais=Object.keys(CATALOGUE).filter(v=>VEH[v].type==='auto'&&!e.vehicules.includes(v));e.vehicules.push(...e.essais);e.essaiAuto=true};
@@ -72,12 +73,12 @@ export function initGarage({scene,aller,S,eco,places,toast,conduite,son,keys,sec
   function prendre(v){if(job)job=null;conduite.changer(v);E().veh=v;eco.sauver();eco.majHud()}
   // au chargement : retrouver son véhicule
   {const e=E();if(!e.vehicules.includes(e.veh))e.veh='velo';if(e.veh!=='velo')conduite.changer(e.veh)}
-  let jx=null;const cible=()=>jx&&jx.jeu?jx.cible():essai?essai.L[essai.i]:job?(job.phase?job.arr:job.dep):null;
+  let jx=null,vo=null;const cible=()=>jx&&jx.jeu?jx.cible():essai?essai.L[essai.i]:job?(job.phase?job.arr:job.dep):null;
   // ce que le joueur peut faire ici (bouton d'action)
   function action(v){if(S.coince>2.2||deb>0)return{txt:'Se remettre sur la rue',faire(){deb=0;S.coince=0;secours()}};if(jx&&jx.jeu)return jx.action(v);if(essai)return null;if(job){const c=cible(),d=Math.hypot(c.x-S.x,c.z-S.z);if(d<8&&job.taxi&&S.veh==='pied')return{txt:'Remonte en voiture'};if(d<8)return v<2.6?{txt:job.taxi?(job.phase?`Déposer ${job.nom}`:`Faire monter ${job.nom}`):`Donner le colis à ${job.nom}`,faire(){if(!job.phase){job.phase=1;job.t=0;job.chocs=S.chocs;toast(`${job.nom} est monté(e)`.replace('monté(e)','à bord'),`Destination : ${ou(job.arr)}.`)}else finir()}}:{txt:'Ralentis, c’est ici'};return null}
     if(cache&&!E().vehicules.includes('puce')&&Math.hypot(cache.x-S.x,cache.z-S.z)<6)return v<2.6?{txt:'Prendre la voiture d’essai',faire:cache.prendre}:{txt:'Ralentis, elle est là'};
     if(g&&Math.hypot(g.px-S.x,g.pz-S.z)<9)return v<2.6?{txt:'Entrer au garage',faire:page}:{txt:'Ralentis pour le garage'};
-    {const a=jx&&jx.action(v);if(a)return a}
+    {const a=jx&&jx.action(v)||vo&&vo.action(v);if(a)return a}
     if(offre>0&&v<2.6)return{txt:VEH[S.veh].type==='auto'?'Prendre une autre course':'Prendre une autre livraison',faire:nouvelle};return null}
   const tx=document.querySelector('#mission');
   function update(dt,t){if(S.coince>2.2)deb=4;else if(deb>0){deb-=dt;if(Math.abs(S.v)>2)deb=0}if(offre>0)offre-=dt;const c=cible();rep.visible=!!c&&S.mode==='ride';if(jx&&jx.jeu){jx.update(dt);tx.hidden=!jx.jeu;if(jx.jeu)tx.textContent=jx.texte();if(c){const h=5;rep.position.set(c.x,ground(c.x,c.z)+.3,c.z);col.scale.set(1,h,1);col.position.y=h/2;mc.opacity=.2}return}if(!c){tx.hidden=true;return}
@@ -85,5 +86,5 @@ export function initGarage({scene,aller,S,eco,places,toast,conduite,son,keys,sec
     if(essai){essai.t+=dt;const n=S.chocs-essai.chocs;tx.hidden=false;tx.textContent=`${essai.P.nom} : ${essai.i}/${essai.L.length} · ${n} choc${n>1?'s':''} sur 3`;if(n>3){const q=essai.P;annulerExamen('Examen raté','Trop de chocs. Entraîne-toi à freiner avant les virages, puis reviens.');return}
       if(d<6.5){essai.i++;if(son)son.sonnette();if(essai.i>=essai.L.length){const id=essai.id;E().permis[id]=true;eco.bien(3);eco.sauver();annulerExamen(PERMIS[id].nom+' obtenu !','+3 Bien. Retourne au garage quand tu as l’argent.')}}return}
     if(job){job.t+=dt;if(job.veh!==S.veh&&S.veh!=='pied'&&job.veh!=='pied'){job=null;return}const reste=Math.max(0,Math.round(job.temps-job.t));tx.hidden=false;tx.textContent=(job.taxi?(job.phase?`Dépose ${job.nom}`:`Va chercher ${job.nom}`):`Colis : ${job.nom}`)+` · ${d>950?(d/1000).toFixed(1).replace('.',',')+' km':Math.round(d/10)*10+' m'}`+(job.phase?` · ${reste?`prime ${reste} s`:'sans prime'}`:'')}}
-  const marques=()=>{const m=[];if(g)m.push({x:g.x,z:g.z,n:'Garage',c:'#2f7fb5'});if(cache&&cache.libre())m.push({x:cache.x,z:cache.z,n:'Voiture d’essai',c:'#2e8b57'});if(jx)m.push(...jx.marques());const c=cible();if(c)m.push({x:c.x,z:c.z,n:jx&&jx.jeu?'Course':essai?'Examen':job.phase?'Arrivée':job.nom,c:'#f3c659'});return m};
-  const api={brancherJeux(j){jx=j},get jeux(){return jx},update,action,marques,cible,courses,page,lieu:g,cache,nouvelle,examen,get job(){return job},get essai(){return essai},sac:()=>S.veh==='velo'||S.veh==='pied'?12:CATALOGUE[S.veh].sac};return api}
+  const marques=()=>{const m=[];if(g)m.push({x:g.x,z:g.z,n:'Garage',c:'#2f7fb5'});if(cache&&cache.libre())m.push({x:cache.x,z:cache.z,n:'Voiture d’essai',c:'#2e8b57'});if(jx)m.push(...jx.marques());if(vo)m.push(...vo.marques());const c=cible();if(c)m.push({x:c.x,z:c.z,n:jx&&jx.jeu?'Course':essai?'Examen':job.phase?'Arrivée':job.nom,c:'#f3c659'});return m};
+  const api={brancherJeux(j){jx=j},brancherVoyage(j){vo=j},get voyage(){return vo},get jeux(){return jx},update,action,marques,cible,courses,page,lieu:g,cache,nouvelle,examen,get job(){return job},get essai(){return essai},sac:()=>S.veh==='velo'||S.veh==='pied'?12:CATALOGUE[S.veh].sac};return api}

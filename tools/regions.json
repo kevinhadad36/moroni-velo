@@ -1,0 +1,12 @@
+{
+ "_aide": "s,w,n,e : cadre en degres. o : centre du bourg principal (lat, lon) = origine de la region. ref : point d'origine de l'ile. Lancer : python tools/prepare.py <id>",
+ "iles": {
+  "ngazidja": {"ref": [-11.70374, 43.25159], "cadre": [-12000, -42000, 34001, 30001]},
+  "ndzuwani": {"ref": [-12.1667, 44.3994], "cadre": [-30000, -14000, 34001, 40001]},
+  "mwali": {"ref": [-12.2804, 43.7425], "cadre": [-22000, -14000, 24001, 20001]}
+ },
+ "regions": {
+  "moroni": {"nom": "Moroni", "ile": "ngazidja", "cadre": [-11.745, 43.225, -11.665, 43.285], "o": [-11.70374, 43.25159], "osm": "osm.json", "overture": "overture_buildings.parquet"},
+  "essai": {"nom": "Essai nord", "ile": "ngazidja", "cadre": [-11.692, 43.238, -11.665, 43.285], "o": [-11.678, 43.262], "osm": "osm.json", "overture": "overture_buildings.parquet"}
+ }
+}

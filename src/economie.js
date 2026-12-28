@@ -88,7 +88,7 @@ export function initEco(o){
   for(const id in OBJETS){const m=new THREE.InstancedMesh(geo[id],mats.solid,24);m.count=0;m.castShadow=false;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);inst[id]=m}
   // repère doré au-dessus des objets proches
   const mk=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.11,0),new THREE.MeshBasicMaterial({color:'#f3c659'}),40);mk.count=0;mk.frustumCulled=false;scene.add(mk);
-  const volo=places.find(p=>/Volo/.test(p.n));const quartiers=W.pois.filter(p=>p[0]==='q'&&p[1]!=='Moroni');
+  const volo=places.find(p=>p.marche||/Volo/.test(p.n)),nomVolo=volo?volo.n:'Marché';const quartiers=W.pois.filter(p=>p[0]==='q'&&p[1]!=='Moroni');
   // ----- objets au bord des rues
   const ids=Object.keys(OBJETS),tot=ids.reduce((a,i)=>a+OBJETS[i].w,0),r=Math.random;
   const tirer=()=>{let x=r()*tot;for(const i of ids){x-=OBJETS[i].w;if(x<=0)return i}return'bouteille'};
@@ -185,7 +185,7 @@ export function initEco(o){
     else if(bi){if(v>2.8)txt=`Ralentis pour ramasser : ${OBJETS[bi.t].nom.toLowerCase()}`;else{near={k:'item',it:bi};txt=`Ramasser : ${OBJETS[bi.t].nom.toLowerCase()}`}}
     else{const i=E.panier.findIndex(it=>it.owner&&Math.hypot(it.owner.x-S.x,it.owner.z-S.z)<45);
       if(i>=0){const it=E.panier[i];if(v<2.8){near={k:'rendre',i};txt=`Rendre le ${OBJETS[it.t].nom.toLowerCase()} à ${it.owner.nom}`}else txt=`Ralentis : ${it.owner.nom} est par ici`}
-      else if(volo&&Math.hypot(volo.x-S.x,volo.z-S.z)<120){etape(1);if(v<2.8){near={k:'marche'};txt='Marché Volo-Volo : vendre'}else txt='Ralentis pour entrer au marché'}}
+      else if(volo&&Math.hypot(volo.x-S.x,volo.z-S.z)<120){etape(1);if(v<2.8){near={k:'marche'};txt=nomVolo+' : vendre'}else txt='Ralentis pour entrer au marché'}}
     act.hidden=!txt;if(txt){act.textContent=txt+(near?' (E)':'');act.classList.toggle('off',!near)}
     tAuto+=dt;if(tAuto>5){tAuto=0;ecrire()}}
   addEventListener('pagehide',()=>{aSauver=true;ecrire()});document.addEventListener('visibilitychange',()=>{if(document.hidden){aSauver=true;ecrire()}});

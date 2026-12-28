@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {W,ground,clamp,lerp,rng,inPoly,occPoly,occDisc,Hash} from './util.js';
 import {Kit} from './modeles.js';
 import {creerQuai,batirQuai} from './quai.js';
+import {MORONI} from './regions.js';
 import {hotel,aplanirHotel,libererHotel,ZONES_HOTEL} from './hotel.js';
 import {ecoles,aplanirEcoles,libererEcoles,ZONES_ECOLES} from './ecoles.js';
 import {stades,aplanirStades,libererStades,ZONES_STADES} from './stades.js';
@@ -27,7 +28,7 @@ const PPL=[-534.1,1563.4,-545.6,1654.2,-593.1,1650.1,-580.7,1552.7];
 const HOP=[333.2,-1013.6,215.5,-1052.6,196.4,-996.1,314,-956.8];
 const VOLO=[444.9,-1307.7,461.4,-1370.2,539.6,-1344.5,517.6,-1283.9];
 const PLACE=[16.8,22.9,34.2,22.2,36.1,47.3,23.2,51.4,14.9,49.6];
-const ZONES=[MOSQ,BADJ,GRANDE,SALM,BIC,BCC,JUST,MUSEE,PPL,HOP,VOLO,...ZONES_STADES,...ZONES_ECOLES,...ZONES_HOTEL];
+const ZONES=!MORONI?[]:[MOSQ,BADJ,GRANDE,SALM,BIC,BCC,JUST,MUSEE,PPL,HOP,VOLO,...ZONES_STADES,...ZONES_ECOLES,...ZONES_HOTEL];
 const cen=p=>{let x=0,z=0;for(let i=0;i<p.length;i+=2){x+=p[i];z+=p[i+1]}return[x*2/p.length,z*2/p.length]};
 const bb=p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}return[a,b,c,d]};
 const large=(p,k)=>{const[x,z]=cen(p);return p.map((v,i)=>i%2?z+(v-z)*k:x+(v-x)*k)};
@@ -36,7 +37,7 @@ const hZ=new Hash(64);for(const q of ZONES){const p=q===HOP?large(q,1.16):q;hZ.a
 export function remplace(x,z){for(const p of hZ.near(x,z,1))if(inPoly(p,x,z))return true;return false}
 export const estMonument=p=>p.monu===true;
 // La carte du relief (30 m) fait monter le bord de mer beaucoup trop vite : on aplanit autour de la mosquee et de la place, avant tout le reste
-export function aplanir(){const f=(cx,cz,r0,r1,h)=>{for(let j=0;j<W.nz;j++)for(let i=0;i<W.nx;i++){const x=W.x0+i*W.cell,z=W.z0+j*W.cell,d=Math.hypot(x-cx,z-cz);if(d>r1)continue;const k=j*W.nx+i;if(W.H[k]<1.2)continue;let t=clamp((d-r0)/(r1-r0),0,1);t=t*t*(3-2*t);W.H[k]=lerp(h(x,z),W.H[k],t)}};
+export function aplanir(){if(!MORONI)return;const f=(cx,cz,r0,r1,h)=>{for(let j=0;j<W.nz;j++)for(let i=0;i<W.nx;i++){const x=W.x0+i*W.cell,z=W.z0+j*W.cell,d=Math.hypot(x-cx,z-cz);if(d>r1)continue;const k=j*W.nx+i;if(W.H[k]<1.2)continue;let t=clamp((d-r0)/(r1-r0),0,1);t=t*t*(3-2*t);W.H[k]=lerp(h(x,z),W.H[k],t)}};
   f(16,24,44,96,(x,z)=>3.3+clamp((z+12)*.045,0,4)+clamp((x-20)*.02,0,1));
   f(400,58,34,80,()=>34.4);aplanirStades();aplanirEcoles();aplanirHotel();creerQuai()}
 
@@ -263,7 +264,7 @@ let scn=null,mt=null,vil=null;
 function fini(L){for(const[K,det]of[[L.K,0],[L.D,1]]){if(!K.p.length)continue;const g=K.geo();g.computeBoundingSphere();const m=new THREE.Mesh(g,mt.monu);m.castShadow=!det;m.receiveShadow=true;m.matrixAutoUpdate=false;m.userData.det=det;scn.add(m);vil.push(m)}return L}
 export const lieux={};
 // pose les murs (collisions) : a appeler avant la ville, pour que les arbres et les voitures les evitent. buildings : index des contours
-export function* construire(scene,mats,villes,buildings,landmarks){scn=scene;mt=mats;vil=villes;
+export function* construire(scene,mats,villes,buildings,landmarks){if(!MORONI)return;scn=scene;mt=mats;vil=villes;
   for(const[n,f]of Object.entries({ancienne,grande,badjanani,salmata,banqueFrance,banqueCentrale,justice,musee,palaisPeuple,hopital,volo,kavhiridjewo,places,...stades({Lieu,T,Bx,Cy,C,forme,texte,sols:()=>sols||(sols=new Kit),sol,murs,lampes,balustrade}),...ecoles({Lieu,T,Bx,Cy,C,texte,sols:()=>sols||(sols=new Kit),murs,arcade,drapeaux}),...hotel({Lieu,T,Bx,Cy,C:{...C,terre:13},texte,sols:()=>sols||(sols=new Kit),murs,arcade,lampes,sol})})){const L=fini(f());L.cx=L.x;L.cz=L.z;L.p=L.poly;lieux[n]=L;if(L.k)landmarks.push(L);yield n}
   for(const p of murs){p.monu=true;const b=bb(p);buildings.add(p,b[0],b[1],b[2],b[3]);if((b[2]-b[0])*(b[3]-b[1])>30)occPoly(p)}
   {const h=lieux.volo.halle,b=bb(h);for(let x=b[0];x<b[2];x+=3)for(let z=b[1];z<b[3];z+=3)if(inPoly(h,x,z))occDisc(x,z,1,4)} // 4 : pas d'arbre, mais on y roule et on y vend

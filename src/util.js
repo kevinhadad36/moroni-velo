@@ -1,12 +1,13 @@
 export const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=(a,b,v)=>{v=clamp((v-a)/(b-a),0,1);return v*v*(3-2*v)};
 export const pick=(r,a)=>a[r()*a.length|0];
+import {BASE,CARTE} from './regions.js';
 // --- donnees et relief
 export const W={};
 export async function loadWorld(onP){
   const get=async(u,json)=>{const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);return json?r.json():r.arrayBuffer()};
   let n=0;const st=p=>p.then(v=>(onP(++n/3),v));
-  const [d,bin,ile]=await Promise.all([st(get('./moroni.json',1)),st(get('./relief.bin')),st(get('./ile.json',1))]);
+  const [d,bin,ile]=await Promise.all([st(get(BASE+CARTE,1)),st(get(BASE+'relief.bin')),st(get(BASE+'ile.json',1))]);
   Object.assign(W,d);W.x1=W.x0+(W.nx-1)*W.cell;W.z1=W.z0+(W.nz-1)*W.cell;
   const N=W.nx*W.nz,h=new Uint16Array(bin,0,N);W.H=new Float32Array(N);for(let i=0;i<N;i++)W.H[i]=h[i]/40-60;
   W.G=new Uint8Array(bin,N*2,N);const o=N*2+N+(N&1);

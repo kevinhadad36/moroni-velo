@@ -2,6 +2,7 @@
 // Les morceaux (256 m, 512 px) sont ranges "en boucle" dans une texture 2048 px qui couvre 1024 m :
 // le morceau (i,j) va dans la case (i mod 4, j mod 4), et le shader lit simplement xz/1024 en repetition.
 import * as THREE from 'three';
+import {BASE} from './regions.js';
 export const O={ov:{value:null},dt:{value:null},ovB:{value:new THREE.Vector4(0,0,1,0)},dtC:{value:new THREE.Vector4(0,0,0,0)},on:{value:1}};
 let meta=null,tex=null,vide=null,rd=null,have=null,slots=new Map(),want=new Set(),busy=0;const C=256,N=4,PX=512;
 export const ORTHO_GLSL=`
@@ -13,9 +14,9 @@ vec4 orthoAt(vec2 xz){vec4 o=texture2D(uOv,(xz-uOvB.xy)/uOvB.z);
 export function orthoUniforms(s){s.uniforms.uOv=O.ov;s.uniforms.uDt=O.dt;s.uniforms.uOvB=O.ovB;s.uniforms.uDtC=O.dtC;s.uniforms.uOrOn=O.on}
 export async function loadOrtho(renderer){
   const blank=new THREE.DataTexture(new Uint8Array(4),1,1);blank.needsUpdate=true;O.ov.value=O.dt.value=blank;
-  try{meta=await (await fetch('./ortho/ortho.json')).json()}catch{O.on.value=0;return null}
+  try{meta=await (await fetch(BASE+'ortho/ortho.json')).json()}catch{O.on.value=0;return null}
   if(meta.have)have=new Set(meta.have);
-  const t=await new THREE.TextureLoader().loadAsync('./ortho/vue.webp');t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;t.needsUpdate=true;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+  const t=await new THREE.TextureLoader().loadAsync(BASE+'ortho/vue.webp');t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;t.needsUpdate=true;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
   O.ov.value=t;O.ovB.value.set(meta.x0,meta.z0,meta.size,0);
   // carte de verdure (8,6 m) tiree de la photo : ou sont vraiment les arbres
   const V=1024,vc=document.createElement('canvas');vc.width=vc.height=V;const g=vc.getContext('2d',{willReadFrequently:true});g.drawImage(t.image,0,0,V,V);const d=g.getImageData(0,0,V,V).data;
@@ -42,6 +43,6 @@ export function updateOrtho(x,z,near){
     // une case videe est transparente tout de suite : on ne voit jamais un morceau d'ailleurs
     if(s&&s.ok&&!s.v){poser(vide,sk);vides++}const n={k,ok:false,v:false};slots.set(sk,n);
     if(missing.has(k)||(have&&!have.has(k))){n.ok=n.v=true;continue}const[i,j]=k.split(',');
-    busy++;fetch(`./ortho/d/${i}_${j}.webp`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none',resizeWidth:PX,resizeHeight:PX})).then(bm=>file.push({k,sk,bm})).catch(()=>{missing.add(k);n.ok=n.v=true}).finally(()=>busy--)}}
+    busy++;fetch(`${BASE}ortho/d/${i}_${j}.webp`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none',resizeWidth:PX,resizeHeight:PX})).then(bm=>file.push({k,sk,bm})).catch(()=>{missing.add(k);n.ok=n.v=true}).finally(()=>busy--)}}
 const slotKey=k=>{const[i,j]=k.split(',').map(Number);return(((i%N)+N)%N)+','+(((j%N)+N)%N)};
 export const orthoCredit=()=>meta?meta.credit:'';

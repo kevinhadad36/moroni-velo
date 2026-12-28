@@ -1,17 +1,22 @@
 """Transforme les donnees libres (OpenStreetMap + relief Terrarium) en fichiers legers pour le jeu.
-Repere : x = est, z = sud, en metres, origine = Ancienne Mosquee du Vendredi."""
-import json,math,os,re,urllib.request,collections
+Repere : x = est, z = sud, en metres, origine = bourg principal de la region (Moroni : Ancienne Mosquee du Vendredi).
+Usage : python tools/prepare.py [region] [dossier public]   (regions : tools/regions.json)"""
+import json,math,os,re,sys,urllib.request,collections
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from shapely.geometry import Polygon,LineString,Point
 from shapely.strtree import STRtree
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-D=R+'/data/';OUT=R+'/public/'
-LAT0,LON0=-11.70374,43.25159
-KY=110620.;KX=111320*math.cos(math.radians(LAT0))
+ID=sys.argv[1] if len(sys.argv)>1 else 'moroni'
+CF=json.load(open(R+'/tools/regions.json',encoding='utf8'));RG=CF['regions'][ID];IL=CF['iles'][RG['ile']]
+D=R+'/data/';PUB=(sys.argv[2] if len(sys.argv)>2 else R+'/public').rstrip('/')+'/';OUT=PUB if ID=='moroni' else PUB+'r/'+ID+'/'
+os.makedirs(OUT,exist_ok=True)
+RLAT,RLON=IL['ref'];KY=110620.;KX=111320*math.cos(math.radians(RLAT))
+OX,OZ=(RG['o'][1]-RLON)*KX,-(RG['o'][0]-RLAT)*KY   # origine de la region dans le repere de l'ile
+LAT0,LON0=RG['o']
 def P(lat,lon): return ((lon-LON0)*KX,-(lat-LAT0)*KY)
-S,W,N,E=-11.745,43.225,-11.665,43.285
+S,W,N,E=RG['cadre']
 x0,z1=P(S,W);x1,z0=P(N,E)
 x0,z0=math.floor(x0/16)*16,math.floor(z0/16)*16
 CELL=16;NX=int((x1-x0)/CELL)+1;NZ=int((z1-z0)/CELL)+1
@@ -30,7 +35,14 @@ def sample(z,X,Z,blur):
     big=np.block([[tile(z,x,y) for x in range(ax,bx+1)] for y in range(ay,by+1)])
     big=nd.gaussian_filter(big,blur)
     return nd.map_coordinates(big,[py-ay*256-.5,px-ax*256-.5],order=1,mode='nearest')
-els=json.load(open(D+'osm.json',encoding='utf8'))['elements']
+els=json.load(open(D+RG['osm'],encoding='utf8'))['elements']
+_m=.004
+def dedans(e):
+    b=e.get('bounds')
+    if 'lat' in e:return S-_m<e['lat']<N+_m and W-_m<e['lon']<E+_m
+    if e.get('tags',{}).get('natural')=='coastline' or not e.get('geometry'):return True
+    g=[p for p in e['geometry'] if p];return bool(g) and min(p['lat'] for p in g)<N and max(p['lat'] for p in g)>S and min(p['lon'] for p in g)<E and max(p['lon'] for p in g)>W
+if ID!='moroni':els=[e for e in els if dedans(e)]
 def geo(e): return [P(p['lat'],p['lon']) for p in e['geometry']]
 # --- cote
 ways=[geo(e) for e in els if e.get('tags',{}).get('natural')=='coastline' and e['type']=='way']
@@ -46,8 +58,10 @@ W4,H4=int((x1-x0)/M)+1+2*PAD,int((z1-z0)/M)+1+2*PAD
 im=Image.new('L',(W4,H4),0)
 top,bot=(chain[0],chain[-1]) if chain[0][1]<chain[-1][1] else (chain[-1],chain[0])
 c2=chain if chain[0][1]<chain[-1][1] else chain[::-1]
-poly=c2+[(9000,bot[1]),(9000,top[1])]
-ImageDraw.Draw(im).polygon([((x-x0)/M+PAD,(z-z0)/M+PAD) for x,z in poly],fill=1)
+def terre(p): ImageDraw.Draw(im).polygon([((x-x0)/M+PAD,(z-z0)/M+PAD) for x,z in p],fill=1)
+if math.dist(chain[0],chain[-1])<1:   # cote complete de l'ile, et ses ilots
+    for c in [chain]+[w for w in ways if math.dist(w[0],w[-1])<1]:terre(c)
+else: terre(c2+[(x1+4000,bot[1]),(x1+4000,top[1])])
 land=np.asarray(im)>0
 sd=(nd.distance_transform_edt(land)-nd.distance_transform_edt(~land))*M
 gx=x0+np.arange(NX)*CELL;gz=z0+np.arange(NZ)*CELL
@@ -110,6 +124,7 @@ for e in els:
     g=Polygon(geo(e))
     if not g.is_valid:g=g.buffer(0)
     if g.geom_type!='Polygon' or g.area<9: continue
+    if ID!='moroni' and not(x0<g.centroid.x<x1 and z0<g.centroid.y<z1):continue
     g=g.simplify(.35)
     k=KIND.get(t['building'],0)
     if t.get('amenity')=='place_of_worship':k=3
@@ -128,7 +143,7 @@ for e in els:
 print('batiments',len(feet),'traversent une route, retires',cross,lvlc)
 # --- batiments manquants : Overture Maps (Google Open Buildings + Microsoft, detectes sur images satellite)
 # data/overture_buildings.parquet : voir README. On n'ajoute que ceux qui ne touchent ni un batiment OSM ni une route.
-ov=D+'overture_buildings.parquet'
+ov=D+RG['overture']
 if os.path.exists(ov):
     import duckdb
     from shapely import wkt as WKT
@@ -139,6 +154,7 @@ if os.path.exists(ov):
         g=Polygon([P(lat,lon) for lon,lat in g0.exterior.coords])
         if not g.is_valid:g=g.buffer(0)
         if g.geom_type!='Polygon' or g.area<12 or g.area>2500:continue
+        if ID!='moroni' and not(x0<g.centroid.x<x1 and z0<g.centroid.y<z1):continue
         if any(feet[i].intersects(g) for i in otree.query(g)):skip+=1;continue
         if any(rl[i][0].distance(g)<rl[i][1]/2 and rl[i][2]<3 for i in tree.query(g.buffer(5))):skip+=1;continue
         g=g.simplify(.4);c=list(g.exterior.coords)[:-1]
@@ -190,18 +206,24 @@ tanks=[]
 for e in els:
     if e.get('tags',{}).get('man_made')=='storage_tank' and 'geometry' in e:
         g=Polygon(geo(e));tanks.append([round(g.centroid.x,1),round(g.centroid.y,1),round(math.sqrt(g.area/math.pi),1)])
-json.dump(dict(x0=x0,z0=z0,cell=CELL,nx=NX,nz=NZ,names=names,roads=roads,b=B,nb=len(feet),areas=areas,pois=pois,trees=trees,piers=piers,tanks=tanks),open(OUT+'moroni.json','w',encoding='utf8'),separators=(',',':'),ensure_ascii=False)
+json.dump(dict(x0=x0,z0=z0,cell=CELL,nx=NX,nz=NZ,names=names,roads=roads,b=B,nb=len(feet),areas=areas,pois=pois,trees=trees,piers=piers,tanks=tanks),open(OUT+('moroni.json' if ID=='moroni' else 'carte.json'),'w',encoding='utf8'),separators=(',',':'),ensure_ascii=False)
 # --- lointain : toute l'ile
-bx=np.arange(-12000,34001,200.);bz=np.arange(-42000,30001,200.)
+_a,_b,_c,_d=IL['cadre'];bx=np.arange(_a,_c,200.)-round(OX);bz=np.arange(_b,_d,200.)-round(OZ)
 BX,BZ=np.meshgrid(bx,bz);BH=sample(11,BX,BZ,.8)
 # seulement la terre (la bathymetrie melangee devient -40)
 lab,n=nd.label(BH>1);BH=np.where(BH>1,BH,-40)
 print('ile',BH.shape,BH.max())
 def u16(a,k,o):return np.clip(np.round((a+o)*k),0,65535).astype('<u2').tobytes()
 open(OUT+'relief.bin','wb').write(u16(H,40,60)+G.tobytes()+(b'\0' if NX*NZ%2 else b'')+u16(BH,20,100))
-json.dump(dict(bx=-12000,bz=-42000,c=200,nx=len(bx),nz=len(bz)),open(OUT+'ile.json','w'))
+json.dump(dict(bx=float(bx[0]),bz=float(bz[0]),c=200,nx=len(bx),nz=len(bz)),open(OUT+'ile.json','w'))
+# --- liste des regions ouvertes
+f=PUB+'regions.json';L=[l for l in (json.load(open(f,encoding='utf8')) if os.path.exists(f) else []) if l['id']!=ID]
+L.append({'id':ID,'nom':RG['nom'],'ile':RG['ile'],'ox':round(OX,1),'oz':round(OZ,1),'x0':x0,'z0':z0,'x1':x1,'z1':z1,**{k:RG[k] for k in('depart','marche','lieux','arrets') if k in RG}})
+if ID!='moroni' and not any(l['id']=='moroni' for l in L):
+    m=json.load(open(PUB+'moroni.json',encoding='utf8'));L.append(dict(id='moroni',nom='Moroni',ile='ngazidja',ox=0,oz=0,x0=m['x0'],z0=m['z0'],x1=m['x0']+(m['nx']-1)*m['cell'],z1=m['z0']+(m['nz']-1)*m['cell']))
+json.dump(sorted(L,key=lambda l:(l['ile'],l['oz'])),open(f,'w',encoding='utf8'),ensure_ascii=False,indent=1)
 im=np.zeros((NZ,NX,3),np.uint8);pal=np.array([[200,180,150],[120,150,80],[60,110,50],[240,220,160],[50,50,50]]);im[:]=pal[G];im[H<0]=[60,130,170]
 i=Image.fromarray(im);dr=ImageDraw.Draw(i)
 for g in feet: dr.point([((g.centroid.x-x0)/CELL,(g.centroid.y-z0)/CELL)],fill=(255,60,40))
-i.save(D+'apercu.png')
+i.save(D+('apercu.png' if ID=='moroni' else f'apercu_{ID}.png'))
 for f in os.listdir(OUT):print(f,os.path.getsize(OUT+f))

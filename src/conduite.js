@@ -6,6 +6,7 @@ import {obstacles,libreMur} from './life.js';
 import {marcheur,gareur} from './pied.js';
 import {foulee} from './allure.js';
 import {bord,pres as presQuai,muret,MURET,creerEau} from './quai.js';
+import {voisine} from './regions.js';
 import {veloExt,motoExt,motoPoste,autoPoste,auto,MODELES} from './vehicules.js';
 // top : vitesse max (m/s) ; acc : reprise ; emp : empattement ; braq : angle de braquage ; lat : adherence ; hors : perte hors route
 export const VEH={
@@ -112,7 +113,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     const dh=appui(S.x,S.z)-h0;if(dh>.3){S.saut=Math.max(.001,air-dh);S.y+=dh}else if(dh<-.3){if(!air)S.vy=0;S.saut=air-dh;S.y+=dh}}
   let vuNage=0,vuMuret=0;const eau=creerEau(scene);
   // limites du jeu : bord de la zone et bord de mer
-  function bords(ox,oz,dt,V){const B=26,av=Math.abs(S.v);if(S.x<W.x0+B||S.x>W.x1-B||S.z<W.z0+B||S.z>W.z1-B){S.x=clamp(S.x,W.x0+B,W.x1-B);S.z=clamp(S.z,W.z0+B,W.z1-B);S.v*=.8;toast('Fin de la zone','Le reste de Ngazidja viendra plus tard. Fais demi-tour.')}
+  function bords(ox,oz,dt,V){const B=26,av=Math.abs(S.v);if(S.x<W.x0+B||S.x>W.x1-B||S.z<W.z0+B||S.z>W.z1-B){S.x=clamp(S.x,W.x0+B,W.x1-B);S.z=clamp(S.z,W.z0+B,W.z1-B);S.v*=.8;if(!voisine(S.x+(S.x-(W.x0+W.x1)/2>0?1:-1)*(Math.abs(S.x-(W.x0+W.x1)/2)>(W.x1-W.x0)/2-60?140:0),S.z+(S.z-(W.z0+W.z1)/2>0?1:-1)*(Math.abs(S.z-(W.z0+W.z1)/2)>(W.z1-W.z0)/2-60?140:0),20))toast('Fin de la zone','Cette partie de la carte n’est pas encore ouverte. Fais demi-tour.')}
     if(V.type!=='pied'&&ground(S.x,S.z)<.25){const e=1.2,gx=ground(ox+e,oz)-ground(ox-e,oz),gz=ground(ox,oz+e)-ground(ox,oz-e),l=Math.hypot(gx,gz)||1;S.x=ox+gx/l*.05;S.z=oz+gz/l*.05;S.v*=1-Math.min(1,dt*6);if(av>1)toast('C’est la mer !',{velo:'Le vélo ne flotte pas.',moto:'La moto ne flotte pas.',auto:'La voiture ne flotte pas.'}[V.type])}}
   // ----- un pas de conduite
   function ride(dt){eau.pas(dt);if(S.fige>0){S.fige-=dt;S.v=0;S.ped=S.ped||0;if(S.veh==='pied'){S.hc=S.y;S.course=0}if(S.camA===null||S.camA===undefined)S.camA=S.a;return}if(S.veh==='pied')return marche(dt);S.nage=0;S.hisse=null;S.hc=undefined;const V=VEH[S.veh],velo=V.type==='velo',voit=V.type==='auto';
