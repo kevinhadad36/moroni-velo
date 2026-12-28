@@ -1,5 +1,6 @@
 import {POSE_GLSL,uPose} from './corps.js';
 import * as THREE from 'three';
+import {decouper} from './quai.js';
 import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,inPoly,Hash,lerp} from './util.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
 import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
@@ -263,14 +264,20 @@ export function buildRoads(scene){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));const N=new Int8Array(P.length);for(let i=1;i<N.length;i+=3)N[i]=127;g.setAttribute('normal',new THREE.BufferAttribute(N,3,true));g.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(C),3,true));g.setIndex(I);const m=new THREE.Mesh(g,mats.road);m.receiveShadow=true;scene.add(m);
 }
 // ---------- relief
+// mailles du bord de mer : coupees net le long du quai
+const dansQuai=(i,j)=>{const x=W.x0+i*W.cell,z=W.z0+j*W.cell;return W.quai&&x>-190&&x<86&&z>-125&&z<130},coupes=[];
+function terreQuai(scene,c){const p=[],n=[],k=[],tmp=new THREE.Color,d=W.cell;for(const[i,j]of coupes){const x=W.x0+i*d,z=W.z0+j*d;for(const t of[[[x,z],[x,z+d],[x+d,z]],[[x+d,z],[x,z+d],[x+d,z+d]]])decouper(t,(q,mer)=>{let cx=0,cz=0;for(const a of q){cx+=a[0]/q.length;cz+=a[1]/q.length}const y=q.map(a=>{const X=a[0]+(cx-a[0])*.002,Z=a[1]+(cz-a[1])*.002;return ground(X,Z)});let g=c[W.G[(j+1)*W.nx+i]]||c[0];if(mer)g=[.36,.38,.33];tmp.setRGB(g[0],g[1],g[2],THREE.SRGBColorSpace);const e=2,nx=ground(cx-e,cz)-ground(cx+e,cz),nz=ground(cx,cz-e)-ground(cx,cz+e),raide=Math.hypot(nx,nz)>2,N=raide?[0,1,0]:(l=>[nx/l,4/l,nz/l])(Math.hypot(nx,4,nz));
+    for(let a=1;a<q.length-1;a++){const T=[0,a,a+1],s=(q[a][0]-q[0][0])*(q[a+1][1]-q[0][1])-(q[a][1]-q[0][1])*(q[a+1][0]-q[0][0]);if(s>0){T[1]=a+1;T[2]=a}for(const o of T){p.push(q[o][0],y[o],q[o][1]);n.push(...N);k.push(tmp.r,tmp.g,tmp.b)}}})}
+  const g=new THREE.BufferGeometry();for(const[a,v]of[['position',p],['normal',n],['color',k]])g.setAttribute(a,new THREE.Float32BufferAttribute(v,3));const m=new THREE.Mesh(g,mats.ground);m.receiveShadow=true;scene.add(m)}
 export function buildTerrain(scene){
   const T=30,H=W.H,nx=W.nx,nz=W.nz,cols=[[150,142,112],[122,130,78],[84,102,56],[222,204,160],[66,62,60]],c=cols.map(a=>a.map(v=>v/255)),tmp=new THREE.Color();
   for(let cz=0;cz<nz-1;cz+=T)for(let cx=0;cx<nx-1;cx+=T){const w=Math.min(T,nx-1-cx),h=Math.min(T,nz-1-cz),p=[],n=[],k=[],idx=[];let any=false;
     for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){const X=cx+i,Z=cz+j,a=Z*nx+X,y=H[a];p.push(W.x0+X*W.cell,y,W.z0+Z*W.cell);
       const dx=H[Z*nx+Math.min(nx-1,X+1)]-H[Z*nx+Math.max(0,X-1)],dz=H[Math.min(nz-1,Z+1)*nx+X]-H[Math.max(0,Z-1)*nx+X],l=Math.hypot(dx,32,dz);n.push(-dx/l,32/l,-dz/l);
       let q=c[W.G[a]];if(y<0)q=[.42,.44,.36];tmp.setRGB(q[0],q[1],q[2],THREE.SRGBColorSpace);k.push(tmp.r,tmp.g,tmp.b)}
-    const s=w+1;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=(cz+j)*nx+cx+i;if(H[a]<-1&&H[a+1]<-1&&H[a+nx]<-1&&H[a+nx+1]<-1)continue;any=true;const b=j*s+i;idx.push(b,b+s,b+1,b+1,b+s,b+s+1)}
+    const s=w+1;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=(cz+j)*nx+cx+i;if(H[a]<-1&&H[a+1]<-1&&H[a+nx]<-1&&H[a+nx+1]<-1)continue;any=true;if(dansQuai(cx+i,cz+j)){coupes.push([cx+i,cz+j]);continue}const b=j*s+i;idx.push(b,b+s,b+1,b+1,b+s,b+s+1)}
     if(!any)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(k,3));g.setIndex(idx);const m=new THREE.Mesh(g,mats.ground);m.receiveShadow=true;scene.add(m)}
+  if(coupes.length)terreQuai(scene,c);
   // le reste de l'ile, avec le Karthala
   const I=W.ile,p=[],k=[],idx=[];
   for(let j=0;j<I.nz;j++)for(let i=0;i<I.nx;i++){const x=I.bx+i*I.c,z=I.bz+j*I.c;let y=I.H[j*I.nx+i];const d=Math.min(x-W.x0,W.x1-x,z-W.z0,W.z1-z);if(d>0)y=ground(x,z)<0?-40:y-Math.min(70,6+d*.3);p.push(x,y,z);

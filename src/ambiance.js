@@ -46,7 +46,7 @@ export function creerCiel(){const ct=cloudTex(),un=()=>({uC:f(ct),uT:U.time,uS:{
   const mk=e=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:un(),vertexShader:VC,fragmentShader:CIEL(e)}));o.frustumCulled=false;o.renderOrder=-10;return o};
   const ciel=mk(false);ciel.userData.env=mk(true);return ciel}
 export function creerMer(){
-  const d=new Uint16Array(W.nx*W.nz);for(let i=0;i<d.length;i++)d[i]=THREE.DataUtils.toHalfFloat(W.H[i]);const t=new THREE.DataTexture(d,W.nx,W.nz,THREE.RedFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
+  const d=new Uint16Array(W.nx*W.nz);for(let i=0;i<d.length;i++)d[i]=THREE.DataUtils.toHalfFloat(W.quai?W.quai.prof(i):W.H[i]);const t=new THREE.DataTexture(d,W.nx,W.nz,THREE.RedFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
   const m=new THREE.ShaderMaterial({uniforms:{uN:U.noise,uT:U.time,uD:f(t),uS:{value:SUN},uH:C.H,uM:C.M,uSc:C.S,uJ:C.jour,uGr:C.gris,uAir:FXU.air,uNt:FXU.nuit,uRef:FXU.ref,uRefM:FXU.refM,uRefY:FXU.refY,uRefOn:FXU.refOn,uB:{value:new THREE.Vector4(W.x0-8,W.z0-8,W.nx*W.cell,W.nz*W.cell)}},
     vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader:`varying vec3 p;uniform sampler2D uN,uD,uRef;uniform float uT,uJ,uGr,uAir,uNt,uRefY,uRefOn;uniform mat4 uRefM;uniform vec3 uS,uH,uM,uSc;uniform vec4 uB;void main(){vec3 v=cameraPosition-p;float D=length(v);v/=D;

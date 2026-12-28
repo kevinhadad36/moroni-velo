@@ -12,9 +12,10 @@ export async function loadWorld(onP){
   W.G=new Uint8Array(bin,N*2,N);const o=N*2+N+(N&1);
   const f=new Uint16Array(bin,o,ile.nx*ile.nz);W.ile=ile;ile.H=Float32Array.from(f,v=>v/20-100);
 }
-export function ground(x,z){
+export function ground(x,z){const Q=W.quai;if(Q&&x>-180&&x<92&&z>-125&&z<141&&Q.mer(x,z))return Q.fond(x,z,relief(Q.F,x,z));return relief(W.H,x,z)}
+function relief(H,x,z){
   let fx=(x-W.x0)/W.cell,fz=(z-W.z0)/W.cell;fx=clamp(fx,0,W.nx-1.001);fz=clamp(fz,0,W.nz-1.001);
-  const i=fx|0,j=fz|0;fx-=i;fz-=j;const k=j*W.nx+i,H=W.H,a=H[k],b=H[k+1],c=H[k+W.nx],d=H[k+W.nx+1];
+  const i=fx|0,j=fz|0;fx-=i;fz-=j;const k=j*W.nx+i,a=H[k],b=H[k+1],c=H[k+W.nx],d=H[k+W.nx+1];
   return fx+fz<1?a+fx*(b-a)+fz*(c-a):d+(1-fx)*(c-d)+(1-fz)*(b-d);
 }
 export const kindAt=(x,z)=>W.G[clamp(Math.round((z-W.z0)/W.cell),0,W.nz-1)*W.nx+clamp(Math.round((x-W.x0)/W.cell),0,W.nx-1)];

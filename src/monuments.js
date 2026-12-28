@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {W,ground,clamp,lerp,rng,inPoly,occPoly,occDisc,Hash} from './util.js';
 import {Kit} from './modeles.js';
+import {creerQuai,batirQuai} from './quai.js';
 import {stades,aplanirStades,libererStades,ZONES_STADES} from './stades.js';
 export const C={enduit:0,lave:1,vitre:2,tole:3,pave:4,panneau:5,beton:6,interieur:7,laque:8,eau:9};
 const P2=Math.PI/2,V=(x,y)=>new THREE.Vector2(x,y);
@@ -35,7 +36,7 @@ export const estMonument=p=>p.monu===true;
 // La carte du relief (30 m) fait monter le bord de mer beaucoup trop vite : on aplanit autour de la mosquee et de la place, avant tout le reste
 export function aplanir(){const f=(cx,cz,r0,r1,h)=>{for(let j=0;j<W.nz;j++)for(let i=0;i<W.nx;i++){const x=W.x0+i*W.cell,z=W.z0+j*W.cell,d=Math.hypot(x-cx,z-cz);if(d>r1)continue;const k=j*W.nx+i;if(W.H[k]<1.2)continue;let t=clamp((d-r0)/(r1-r0),0,1);t=t*t*(3-2*t);W.H[k]=lerp(h(x,z),W.H[k],t)}};
   f(16,24,44,96,(x,z)=>3.3+clamp((z+12)*.045,0,4)+clamp((x-20)*.02,0,1));
-  f(400,58,34,80,()=>34.4);aplanirStades()}
+  f(400,58,34,80,()=>34.4);aplanirStades();creerQuai()}
 
 // ---------- outils
 class Lieu{
@@ -264,7 +265,7 @@ export function* construire(scene,mats,villes,buildings,landmarks){scn=scene;mt=
   for(const[n,f]of Object.entries({ancienne,grande,badjanani,salmata,banqueFrance,banqueCentrale,justice,musee,palaisPeuple,hopital,volo,kavhiridjewo,places,...stades({Lieu,T,Bx,Cy,C,forme,texte,sols:()=>sols||(sols=new Kit),sol,murs,lampes,balustrade})})){const L=fini(f());L.cx=L.x;L.cz=L.z;L.p=L.poly;lieux[n]=L;if(L.k)landmarks.push(L);yield n}
   for(const p of murs){p.monu=true;const b=bb(p);buildings.add(p,b[0],b[1],b[2],b[3]);if((b[2]-b[0])*(b[3]-b[1])>30)occPoly(p)}
   {const h=lieux.volo.halle,b=bb(h);for(let x=b[0];x<b[2];x+=3)for(let z=b[1];z<b[3];z+=3)if(inPoly(h,x,z))occDisc(x,z,1,4)} // 4 : pas d'arbre, mais on y roule et on y vend
-  libererStades(Object.values(lieux));
+  libererStades(Object.values(lieux));batirQuai(scene,mats,buildings);
   if(sols){const m=new THREE.Mesh(sols.geo(),mats.monuSol);m.receiveShadow=true;m.renderOrder=-2;m.matrixAutoUpdate=false;scene.add(m)}
   // ecriteaux et drapeaux : une seule image
   const c=document.createElement('canvas');c.width=1024;c.height=2048;const g=c.getContext('2d'),pos=[],uv=[],nor=[],idx=[];let y=0;const N=new THREE.Vector3(),Q=new THREE.Vector3();
