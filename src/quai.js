@@ -19,7 +19,9 @@ export const pres=(x,z)=>MORONI&&x>-130&&x<82&&z>-116&&z<120;
 // hauteur du muret sous les pieds
 export function muret(x,z){if(!pres(x,z))return 0;const b=bord(x,z);return b.d>=0&&b.d<=MURET.l&&b.s.i>=MURET.debut?MURET.h:0}
 
-export function creerQuai(){const F=W.H.slice(),nx=W.nx,fixe=new Set,no=(x,z)=>{const i=Math.floor((x-W.x0)/W.cell),j=Math.floor((z-W.z0)/W.cell);return[j*nx+i,j*nx+i+1,(j+1)*nx+i,(j+1)*nx+i+1]};
+// la rue du front de mer reste a sa place derriere le muret : ses points trop pres du bord reculent vers la terre
+function reculerRue(){for(const r of W.roads){if(r[0]>1)continue;const q=r[3],m=r[1]/2+MURET.l+.5;for(let k=0;k<4;k++)for(let i=0;i<q.length;i+=2){const x=q[i]/10,z=q[i+1]/10;if(!pres(x,z))continue;const b=bord(x,z);if(b.d<=0||b.d>=m||b.s.i<MURET.debut)continue;const l=Math.hypot(x-b.x,z-b.z)||1;q[i]=Math.round((b.x+(x-b.x)/l*m)*10);q[i+1]=Math.round((b.z+(z-b.z)/l*m)*10)}}}
+export function creerQuai(){reculerRue();const F=W.H.slice(),nx=W.nx,fixe=new Set,no=(x,z)=>{const i=Math.floor((x-W.x0)/W.cell),j=Math.floor((z-W.z0)/W.cell);return[j*nx+i,j*nx+i+1,(j+1)*nx+i,(j+1)*nx+i+1]};
   for(const s of segs)for(let t=0;t<=s.l;t+=2)for(const d of[1,3,6,10,15]){const x=s.ax+s.dx*t/s.l,z=s.az+s.dz*t/s.l;
     if(d<4||s.i>=JETEE){const p=[x+s.nx*d,z+s.nz*d];if(!inPoly(MER,...p))for(const k of no(...p))W.H[k]=Math.max(W.H[k],HAUT)}
     const q=[x-s.nx*d,z-s.nz*d];if(!inPoly(MER,...q))continue;for(const k of no(...q)){const X=W.x0+(k%nx)*W.cell,Z=W.z0+(k/nx|0)*W.cell;if(X<=-95&&Z<=-60||Z>=111)continue;

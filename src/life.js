@@ -10,7 +10,7 @@ import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {commun} from './fx.js';
 import {auto,MODELES} from './vehicules.js';
 import {Kit,T,boutre,lampadaire} from './modeles.js';
-import {homme,jeune,femme,porteuse,reserver,ecrire} from './corps.js';
+import {homme,jeune,femme,porteuse,reserver,ecrire,deLoin} from './corps.js';
 import {allure,vide,foulee,debout} from './allure.js';
 export {Kit,T};
 // ---- petites pieces fusionnees, avec couleur par sommet
@@ -81,7 +81,7 @@ export function updateVegetation(x,z,R,on){const want=new Set();if(on)for(let i=
 // ================= objets poses autour du joueur (reserve d'instances)
 class Pool{constructor(scene,geo,max,R,cast=true){this.h=new Hash(64);this.R=R;this.max=max;this.m=new THREE.InstancedMesh(geo,mats.solid,max);this.m.frustumCulled=false;this.m.castShadow=cast;this.m.receiveShadow=true;for(let i=0;i<max;i++)this.m.setColorAt(i,_c.set('#fff'));this.m.count=0;scene.add(this.m);this.n=0;this.fresh=false}
   put(x,y,z,ry,s,col){this.h.add([x,y,z,ry,s,col],x,z,x,z);this.n++;this.fresh=true}
-  update(x,z){const a=[];for(const o of this.h.near(x,z,this.R)){const d=(o[0]-x)**2+(o[2]-z)**2;if(d<this.R*this.R)a.push([d,o])}a.sort((p,q)=>p[0]-q[0]);const n=Math.min(this.max,a.length);for(let i=0;i<n;i++){const o=a[i][1];this.m.setMatrixAt(i,T(o[0],o[1],o[2],0,o[3],0,o[4]));this.m.setColorAt(i,_c.set(o[5]||'#fff'))}this.m.count=n;this.m.instanceMatrix.needsUpdate=true;if(this.m.instanceColor)this.m.instanceColor.needsUpdate=true}}
+  update(x,z){const a=[];for(const o of this.h.near(x,z,this.R)){const d=(o[0]-x)**2+(o[2]-z)**2;if(d<this.R*this.R)a.push([d,o])}a.sort((p,q)=>p[0]-q[0]);const n=Math.min(this.max,a.length);for(let i=0;i<n;i++){const o=a[i][1];this.m.setMatrixAt(i,T(o[0],o[1],o[2],0,o[3],0,o[4]));this.m.setColorAt(i,_c.set(o[5]||'#fff'))}this.m.count=n;this.m.visible=n>0;this.m.instanceMatrix.needsUpdate=true;if(this.m.instanceColor)this.m.instanceColor.needsUpdate=true}}
 const pools=[];
 function boat(){const K=new Kit;const g=new THREE.BoxGeometry(1.5,.75,6.6,1,1,6).toNonIndexed(),P=g.attributes.position;for(let i=0;i<P.count;i++){const z=P.getZ(i)/3.3,k=z>0?1-z*z*.93:1-z*z*.12;P.setX(i,P.getX(i)*k*(P.getY(i)<0?.62:1));if(P.getY(i)>0)P.setY(i,P.getY(i)+Math.max(0,z)**2*.45)}g.computeVertexNormals();K.add(g,'#ffffff',T(0,.2,0));K.add(Bx(1.15,.05,4),'#8b7a5e',T(0,.585,-.6));for(const z of[-1.8,-.3,1.1])K.add(Bx(1.3,.07,.3),'#6b4f33',T(0,.68,z));K.add(Bx(.35,.8,.35),'#2a2d31',T(0,.8,-3.35));return K.geo()}
 const CLOTH=['#b8283a','#e08a1e','#2f7fb5','#2f8a5b','#8a3f86','#e6c33a','#d65a86','#1f4f8a','#f0ece0','#7a2f2a','#35a3a0'],SHIRT=['#f2efe8','#f2efe8','#f2efe8','#1f1f22','#1f1f22','#2f6aa8','#1d3f78','#c9a227','#3c7a52','#7d2230','#8f9499','#9ab8b4'],KANDUS=['#f6f3ea','#f6f3ea','#f6f3ea','#efe6cf','#e2d3b0','#c9b28e','#b5623f'];
@@ -98,6 +98,8 @@ const PART=[['puce',26],['mina',13],['doyen',14],['ravi',13],['safari',10],['mbe
 const tirerModele=r=>{let x=r()*100;for(const[n,p]of PART)if((x-=p)<=0)return n;return'puce'};
 // teintes relevees dans la rue : gris metal surtout, puis blanc, bleu, rouge, noir
 const TEINTES=['#f0f0ec','#f0f0ec','#e6e5df','#c6cacc','#bcc1c4','#b0b5b8','#a3a8ab','#8b9094','#54585b','#3a3d40','#1f2224','#1c1d20','#8f1f24','#a8282c','#1f3f7a','#2b5aa0','#5c86b0','#c9bfa6'],couleur=r=>new THREE.Color(pick(r,TEINTES));
+// une voiture garee ne mord sur aucune chaussee, meme dans un virage ou a un carrefour
+function horsChaussee(x,z,a,m){const c=Math.cos(a),s=Math.sin(a);for(const l of[-1,0,1])for(const f of[-1,-.5,0,.5,1]){const u=l*m.w/2,v=f*m.L/2,X=x+c*u+s*v,Z=z-s*u+c*v;for(const g of roadHash.near(X,Z,6)){if(g.c>2)continue;const t=clamp(((X-g.ax)*g.dx+(Z-g.az)*g.dz)/g.l2,0,1);if(Math.hypot(g.ax+g.dx*t-X,g.az+g.dz*t-Z)<g.w/2)return false}}return true}
 let flotte;
 // petit bloc TAXI jaune pose sur le toit, lettres faites de batonnets
 function blocTaxi(){const K=new Kit,y=.12,L=[[-.19,.055,.07,.016],[-.19,0,.016,.12],[-.09,0,.016,.12,.28],[-.05,0,.016,.12,-.28],[-.07,-.02,.05,.014],[.06,0,.016,.135,.6],[.06,0,.016,.135,-.6],[.17,0,.016,.12]];K.add(Bx(.56,.035,.2),'#1c1e20',T(0,.018,0));K.add(Bx(.52,.17,.15),'#e9b911',T(0,y,0));for(const s of[1,-1])for(const[x,dy,w,h,a]of L)K.add(Bx(w,h,.008),'#17181a',T(x*s,y+dy,.078*s).multiply(new THREE.Matrix4().makeRotationZ((a||0)*-s)));return K.geo()}
@@ -105,9 +107,9 @@ const TAXIS=new Set(['puce','mina','doyen','ravi']),hautToit=n=>Math.max(...MODE
 class Flotte{constructor(scene){this.h=new Hash(64);this.p=[];this.m={};for(const n in MODELES){const mk=(g,k)=>{const m=new THREE.InstancedMesh(g,mats.solid,k);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.setColorAt(0,_c.set('#fff'));m.count=0;scene.add(m);return m};this.m[n]=[mk(auto(n),9),mk(auto(n,{loin:true}),44)]}this.bloc=new THREE.InstancedMesh(blocTaxi(),mats.solid,48);for(let i=0;i<48;i++)this.bloc.setColorAt(i,_c.set('#fff'));this.bloc.frustumCulled=false;this.bloc.castShadow=true;this.bloc.count=0;scene.add(this.bloc)}
   garer(n,x,z,a,col){const o=MODELES[n],q={n,x,z,a,col,taxi:TAXIS.has(n)&&Math.abs(Math.sin(x*12.9+z*78.2)*4375.8)%1<.2,hx:o.w/2,hz:o.L/2,L:o.L/2-.75,w:o.w/2-.12};this.h.add(q,x,z,x,z);obstacle(q)}
   proches(x,z){const a=[];for(const q of this.h.near(x,z,190)){const d=(q.x-x)**2+(q.z-z)**2;if(d<36100)a.push([d,q])}a.sort((p,q)=>p[0]-q[0]);this.p=a.slice(0,80).map(e=>{const q=e[1];if(!q.mt)q.mt=onSlope(q.x,q.z,q.a,.1,q.L,q.w).clone();return q})}
-  trace(x,z,cars){const m=this.m;for(const n in m)m[n][0].count=m[n][1].count=0;const bl=this.bloc;bl.count=0;const un=(n,mt,col,d,taxi)=>{let[a,b]=m[n];if(taxi&&d<90*90&&bl.count<48)bl.setMatrixAt(bl.count++,_bm.copy(mt).multiply(_bt.makeTranslation(0,hautToit(n),-.1)));if(d<34*34&&a.count<a.instanceMatrix.count)b=a;if(b.count>=b.instanceMatrix.count)return;b.setMatrixAt(b.count,mt);b.setColorAt(b.count++,col)};
-    for(const c of cars)if(c.R)un(c.n,onSlope(c.x,c.z,c.a,.14,c.L,c.w),c.col,(c.x-x)**2+(c.z-z)**2,c.taxi);for(const q of this.p)un(q.n,q.mt,q.col,(q.x-x)**2+(q.z-z)**2,q.taxi);bl.instanceMatrix.needsUpdate=true;
-    for(const n in m)for(const q of m[n])if(q.count){q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true}}}
+  trace(x,z,cars){const m=this.m;for(const n in m)m[n][0].count=m[n][1].count=0;const bl=this.bloc;bl.count=0;const un=(n,mt,col,d,taxi)=>{let[a,b]=m[n];if(taxi&&d<90*90&&bl.count<48)bl.setMatrixAt(bl.count++,_bm.copy(mt).multiply(_bt.makeTranslation(0,hautToit(n),-.1)));if(d<20*20&&a.count<a.instanceMatrix.count)b=a;if(b.count>=b.instanceMatrix.count)return;b.setMatrixAt(b.count,mt);b.setColorAt(b.count++,col)};
+    for(const c of cars)if(c.R)un(c.n,onSlope(c.x,c.z,c.a,.14,c.L,c.w),c.col,(c.x-x)**2+(c.z-z)**2,c.taxi);for(const q of this.p)un(q.n,q.mt,q.col,(q.x-x)**2+(q.z-z)**2,q.taxi);bl.instanceMatrix.needsUpdate=true;bl.visible=bl.count>0;
+    for(const n in m)for(const q of m[n])if(q.visible=q.count>0){q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true}}}
 export function buildProps(scene){const r=rng(99),o={};for(const c of clotures)obstacle(c);
   // voitures garees : elles rejoignent la flotte commune (memes modeles que celles qui roulent)
   flotte=new Flotte(scene);
@@ -118,7 +120,7 @@ export function buildProps(scene){const r=rng(99),o={};for(const c of clotures)o
     // branchements : du poteau au coin des maisons voisines
     let nb=0;for(const p of buildings.near(x,z,17)){if(p.monu||nb>2)continue;let bx=0,bz=0,bd=17*17;for(let i=0;i<p.length;i+=2){const d=(p[i]-x)**2+(p[i+1]-z)**2;if(d<bd){bd=d;bx=p[i];bz=p[i+1]}}if(bd===289||nearRoad(bx,bz,40,1)?.d<1)continue;nb++;const y2=ground(bx,bz)+2.75;wires.push(x,y+6.2,z,(x+bx)/2,(y+6.2+y2)/2-.35,(z+bz)/2,(x+bx)/2,(y+6.2+y2)/2-.35,(z+bz)/2,bx,y2,bz)}
     pr=cur}}
-    if(R.c<3&&R.w>3.4)for(let s=8+r()*40;s<R.len-6;s+=14+r()*(R.c===0?60:120)){at(R,s,o);const sd=r()<.5?1:-1,d=R.w/2+1,x=o.x+o.dz*d*sd,z=o.z-o.dx*d*sd;let ok=x*x+z*z>95*95&&libreMur(x+o.dx*1.4,z+o.dz*1.4,1)&&libreMur(x-o.dx*1.4,z-o.dz*1.4,1)&&seul(R,x,z);for(const k of[-2,0,2])if(occAt(x+o.dx*k+o.dz*sd*.8,z+o.dz*k-o.dx*sd*.8)&1)ok=false;if(ok){if(sd<0||r()<.6)flotte.garer(tirerModele(r),x,z,Math.atan2(o.dx,o.dz)+(sd>0?Math.PI:0),couleur(r))}}}
+    if(R.c<3&&R.w>3.4)for(let s=8+r()*40;s<R.len-6;s+=14+r()*(R.c===0?60:120)){at(R,s,o);const sd=r()<.5?1:-1,d=R.w/2+1,x=o.x+o.dz*d*sd,z=o.z-o.dx*d*sd;let ok=x*x+z*z>95*95&&libreMur(x+o.dx*1.4,z+o.dz*1.4,1)&&libreMur(x-o.dx*1.4,z-o.dz*1.4,1)&&seul(R,x,z);for(const k of[-2,0,2])if(occAt(x+o.dx*k+o.dz*sd*.8,z+o.dz*k-o.dx*sd*.8)&1)ok=false;if(ok&&(sd<0||r()<.6)){const n=tirerModele(r),a=Math.atan2(o.dx,o.dz)+(sd>0?Math.PI:0),co=couleur(r);if(horsChaussee(x,z,a,MODELES[n]))flotte.garer(n,x,z,a,co)}}}
   const lampes=[],lamp=new Pool(scene,lampadaire(),26,200);for(const R of roads){if(R.c>1||R.len<40)continue;const pas=R.c===0?38:62;for(let s=pas*.6;s<R.len-6;s+=pas){at(R,s,o);const sd=R.c===0&&(s/pas|0)%2?1:-1,d=R.w/2+(R.c===0?1.3:.55),x=o.x+o.dz*d*sd,z=o.z-o.dx*d*sd;if(occAt(x,z)&1||!seul(R,x,z,.3))continue;const y=ground(x,z),a=Math.atan2(-o.dz*sd,o.dx*sd);lamp.put(x,y-.1,z,a,1,'#fff');obstacle({x,z,r:.12});lampes.push([x+Math.sin(a)*1.5,y+6.5,z+Math.cos(a)*1.5])}}
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));const lm=new THREE.LineBasicMaterial({color:'#1c1c1e',transparent:true,depthWrite:false});lm.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('void main() {','varying float vD;void main(){').replace('#include <fog_vertex>','#include <fog_vertex>\nvD=-mvPosition.z;');s.fragmentShader=s.fragmentShader.replace('void main() {','varying float vD;void main(){if(vD>170.)discard;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=.75*smoothstep(170.,20.,vD);')};const wl=new THREE.LineSegments(lg,lm);wl.frustumCulled=false;wl.visible=false;scene.add(wl);
   // etals du marche
@@ -141,13 +143,19 @@ export function updatePools(x,z,f){if(!f&&Math.hypot(x-lx,z-lz)<14)return;lx=x;l
 export function onSlope(x,z,a,h,L=1.25,w=.74){const s=Math.sin(a),c=Math.cos(a),f=ground(x+s*L,z+c*L),b=ground(x-s*L,z-c*L),l=ground(x+c*w,z-s*w),r=ground(x-c*w,z+s*w);return T(x,(f+b+l+r)/4+h,z,-Math.atan2(f-b,2*L),a,Math.atan2(l-r,2*w))}
 // ================= circulation et passants
 const ROULENT=['puce','safari','puce','mina','doyen','ravi','safari','puce','mbeba','kapu','puce','safari','mina','doyen','ravi','puce','safari','tigri','mbeba','puce','mina','safari','doyen','kapu','ravi'];
+// une foule : corps detaille pour les plus proches, corps leger au-dela, rien tres loin
+class Foule{constructor(scene,f,n){this.n=n;this.count=0;this.lig=reserver(n);this.t=Array.from({length:n},()=>({m:new THREE.Matrix4(),c:new THREE.Color(1,1,1),on:false}));this.k=[f(),deLoin(f)].map(g=>{const m=new THREE.InstancedMesh(g,mats.gens,n);for(let i=0;i<n;i++)m.setColorAt(i,_c.set('#fff'));m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.customDepthMaterial=mats.gensOmbre;g.setAttribute('iP',new THREE.InstancedBufferAttribute(new Float32Array(n).fill(this.lig),1));m.count=0;scene.add(m);return m})}
+  setMatrixAt(i,m){this.t[i].m.copy(m);this.t[i].on=true}
+  setColorAt(i,c){this.t[i].c.copy(c)}
+  vider(){this.count=0;for(const t of this.t)t.on=false}
+  trier(x,z){const K=this.k;K[0].count=K[1].count=0;for(let i=0;i<this.n;i++){const t=this.t[i];if(!t.on)continue;const e=t.m.elements,d=(e[12]-x)**2+(e[14]-z)**2;if(d>140*140)continue;const m=K[d<11*11?0:1],k=m.count++;m.setMatrixAt(k,t.m);m.setColorAt(k,t.c);m.geometry.attributes.iP.array[k]=this.lig+i}for(const m of K)if(m.visible=m.count>0){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;m.geometry.attributes.iP.needsUpdate=true}}}
 export class Traffic{
-  constructor(scene){this.r=rng(17);this.cars=[];this.ppl=[];const mk=(g,n)=>{const m=new THREE.InstancedMesh(g,mats.gens,n);for(let i=0;i<n;i++)m.setColorAt(i,_c.set('#fff'));m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.customDepthMaterial=mats.gensOmbre;m.lig=reserver(n);g.setAttribute('iP',new THREE.InstancedBufferAttribute(Float32Array.from({length:n},(_,i)=>m.lig+i),1));scene.add(m);return m};
+  constructor(scene){this.r=rng(17);this.cars=[];this.ppl=[];const mk=(f,n)=>new Foule(scene,f,n);
     // ceux qui attendent, debout (gare, lieux) : on montre les plus proches
-    this.mf=[mk(homme(),7),mk(jeune(),7),mk(femme(),9)];this.fig=ATTENTE.map(([x,z,a,t],i)=>({x,z,a,t,s:.3+i*.37,col:new THREE.Color(pick(this.r,t===0?KANDUS:t===1?SHIRT:CLOTH))}));for(const f of this.fig)obstacle({x:f.x,z:f.z,r:.28});
-    this.mp=[mk(homme(),8),mk(jeune(),25),mk(femme(),18),mk(porteuse(),5)]; // en semaine, le kandu est minoritaire
+    this.mf=[mk(homme,7),mk(jeune,7),mk(femme,9)];this.fig=ATTENTE.map(([x,z,a,t],i)=>({x,z,a,t,s:.3+i*.37,col:new THREE.Color(pick(this.r,t===0?KANDUS:t===1?SHIRT:CLOTH))}));for(const f of this.fig)obstacle({x:f.x,z:f.z,r:.28});
+    this.mp=[mk(homme,8),mk(jeune,25),mk(femme,18),mk(porteuse,5)]; // en semaine, le kandu est minoritaire
     ROULENT.forEach((n,i)=>{const o=MODELES[n];this.cars.push({car:true,n,i,taxi:TAXIS.has(n)&&i%5<3,col:couleur(this.r),hx:o.w/2,hz:o.L/2,L:o.L/2-.75,w:o.w/2-.12,x:1e6,z:1e6})});
-    this.mp.forEach((m,t)=>{for(let i=0;i<m.count;i++){this.ppl.push({m,i,t,k:this.r()*.4,x:1e6,z:1e6});m.setColorAt(i,_c.set(t===0?pick(this.r,KANDUS):pick(this.r,t===1?SHIRT:CLOTH)))}})}
+    this.mp.forEach((m,t)=>{for(let i=0;i<m.n;i++){this.ppl.push({m,i,t,k:this.r()*.4,x:1e6,z:1e6});m.setColorAt(i,_c.set(t===0?pick(this.r,KANDUS):pick(this.r,t===1?SHIRT:CLOTH)))}})}
   spawn(a,x,z,rm,first){const c=this.cand(x,z,rm);a.R=null;if(!c.length)return;
     for(let k=0;k<10;k++){const s=c[this.r()*c.length|0];if(a.car?s.c>1:s.c>1&&this.r()<.55)continue;const d=Math.hypot(s.ax-x,s.az-z);if(d>rm||d<(first?(a.car?26:5):(a.car?90:55)))continue;if(!MORONI){/* du monde pres des maisons, presque personne en pleine nature */if(s.monde===undefined)s.monde=clamp(buildings.near(s.ax+s.dx/2,s.az+s.dz/2,55).size/14,0,1);if(this.r()>(a.car?.25+s.monde:s.monde))continue}const R=s.r,sd=this.r()<.5?1:-1;
       if(!a.car){a.off=this.r();a.stand=this.r()<.2;a.R=R;a.s=clamp(R.cum[s.i]+this.r()*8,0,R.len);a.dir=this.r()<.5?1:-1;a.side=sd;let v=this.voie(a);if(v===null){a.side=-sd;v=this.voie(a)}if(v===null){if(R.c<2){a.R=null;continue}v=Math.max(.3,R.w/2-.3)}a.d=v;a.lat=a.side*v;a.top=.85+this.r()*.6;a.ph=this.r()*7;a.pas=a.ph;a.tr=0;a.fu=null;at(R,a.s,O);a.x=O.x+O.dz*a.lat;a.z=O.z-O.dx*a.lat;a.a=Math.atan2(O.dx*a.dir,O.dz*a.dir);a.vit=0;return}
@@ -188,9 +196,9 @@ export class Traffic{
       if(c.x>1e5||Math.hypot(tx-c.x,tz-c.z)>14){c.x=tx;c.z=tz;c.a=ta}const k=1-Math.exp(-5*dt);c.x+=(tx-c.x)*k;c.z+=(tz-c.z)*k;c.a+=Math.atan2(Math.sin(ta-c.a),Math.cos(ta-c.a))*k}
     flotte.trace(x,z,this.cars);
     for(const p of this.ppl)this.passant(p,dt,x,z,bike,first);this.attendre(x,z,this.figT=(this.figT||0)+dt);
-    for(const m of this.mp)m.instanceMatrix.needsUpdate=true}
-  attendre(x,z,t){const pr=[];for(const f of this.fig){const d=Math.hypot(f.x-x,f.z-z);if(d<110)pr.push([d,f])}for(const m of this.mf)m.count=0;if(!pr.length)return;pr.sort((a,b)=>a[0]-b[0]);
+    for(const m of this.mp)m.trier(x,z)}
+  attendre(x,z,t){const pr=[];for(const f of this.fig){const d=Math.hypot(f.x-x,f.z-z);if(d<110)pr.push([d,f])}for(const m of this.mf)m.vider();if(!pr.length){for(const m of this.mf)m.trier(x,z);return}pr.sort((a,b)=>a[0]-b[0]);
     for(const[d,f]of pr){const m=this.mf[f.t],i=m.count;if(i>=(f.t===2?9:7))continue;m.count++;m.setMatrixAt(i,fM.compose(fV.set(f.x,ground(f.x,f.z)+.06,f.z),fQ.setFromAxisAngle(fY,f.a),fS.setScalar(.95+(f.s%1)*.08)));m.setColorAt(i,f.col);if(d<45||(this.img|0)%3===0||f.ip!==i)ecrire(m.lig+i,debout(Po,t+f.s*9,f.s));f.ip=i}
-    for(const m of this.mf){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
+    for(const m of this.mf)m.trier(x,z)}
 }
 const O={},Po=vide(),fM=new THREE.Matrix4(),fV=new THREE.Vector3(),fQ=new THREE.Quaternion(),fS=new THREE.Vector3(),fY=new THREE.Vector3(0,1,0);

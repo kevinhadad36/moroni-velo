@@ -218,16 +218,17 @@ function oneBuilding(B,k,lv,p,r,Bd){
     for(const t of THREE.ShapeUtils.triangulateShape(pts,[]))B.i.push(s+t[0],s+t[2],s+t[1]);
     if(k!==3&&k!==5&&k!==7&&ar>60){const an=Math.atan2(p[3]-p[1],p[2]-p[0]);
       const i=r()*n|0,tx=lerp(p[i*2],cx,.35),tz=lerp(p[i*2+1],cz,.35);
-      if(r()<.24)B.box(tx,top+1,tz,.7,1,.7,r()<.7?[34,34,36]:[70,120,170],base,an);
-      if(r()<.3)for(let a=0;a<n&&a<8;a++)B.box(lerp(p[a*2],cx,.03),top+par+.5,lerp(p[a*2+1],cz,.03),.13,.6,.13,[150,145,136],base,an); // fers en attente
+      if(r()<.24)Bd.box(tx,top+1,tz,.7,1,.7,r()<.7?[34,34,36]:[70,120,170],base,an);
+      if(r()<.3)for(let a=0;a<n&&a<8;a++)Bd.box(lerp(p[a*2],cx,.03),top+par+.5,lerp(p[a*2+1],cz,.03),.13,.6,.13,[150,145,136],base,an); // fers en attente
       if(ar>90&&lv<4&&r()<.3)B.box(lerp(p[0],cx,.5),top+1.25,lerp(p[1],cz,.5),1.6,1.25,1.5,col,base,an)}
   }
   // facade cote rue : balcons, auvents de tole des boutiques, climatiseurs. C'est ce qui donne du volume a la rue.
   if(k!==3&&k!==5&&k!==7&&ar>38&&dc<4200){const nr=nearRoad(cx,cz,34,3);if(nr&&nr.d<nr.s.w/2+Math.sqrt(ar)+7){let bi=-1,bs=.35,bl=0;for(let i=0;i<n;i++){const j=(i+1)%n,dx=p[j*2]-p[i*2],dz=p[j*2+1]-p[i*2+1],l=Math.hypot(dx,dz);if(l<3.2)continue;const mx=(p[i*2]+p[j*2])/2,mz=(p[i*2+1]+p[j*2+1])/2,vx=nr.x-mx,vz=nr.z-mz,q=(vx*dz-vz*dx)/l/(Math.hypot(vx,vz)||1);if(q>bs){bs=q;bi=i;bl=l}}
     if(bi>=0){const j=(bi+1)%n,dx=(p[j*2]-p[bi*2])/bl,dz=(p[j*2+1]-p[bi*2+1])/bl,nx=dz,nz=-dx,mx=(p[bi*2]+p[j*2])/2,mz=(p[bi*2+1]+p[j*2+1])/2,an=Math.atan2(dz,dx),bo=(u,y,o,hx,hy,hz,cl)=>Bd.box(mx+dx*u+nx*o,y,mz+dz*u+nz*o,hx,hy,hz,cl,base,an);
+      let lib=9;for(const u of[-.45,-.2,0,.2,.45]){const X=mx+dx*bl*u,Z=mz+dz*bl*u;for(const s of roadHash.near(X,Z,9)){if(s.c>2)continue;const t=clamp(((X-s.ax)*s.dx+(Z-s.az)*s.dz)/s.l2,0,1);lib=Math.min(lib,Math.hypot(s.ax+s.dx*t-X,s.az+s.dz*t-Z)-s.w/2)}}
       const garde=r()<.5?col:pick(r,[[70,72,74],[235,232,222],[120,84,54]]);
-      if(lv>=2&&r()<.62)for(let f=1;f<lv;f++){const y=hi+f*3,w=bl*(.3+r()*.18),pr=.5+r()*.18;bo(0,y-.07,pr,w,.09,pr,CONC[f%4]);bo(0,y+.92,pr*2-.04,w,.035,.035,garde);for(const s of[-1,1])bo(s*(w-.03),y+.48,pr,.03,.46,pr,garde);if(garde===col)bo(0,y+.45,pr*2-.04,w,.45,.04,garde);else for(let u=-w+.25;u<w;u+=.42)bo(u,y+.45,pr*2-.04,.014,.45,.014,garde)}
-      else if((st===1||r()<.2)&&lv<3){const w=bl*(.36+r()*.12),cl=pick(r,ROOF);bo(0,hi+2.72,.72,w,.035,.74,cl);for(const s of[-1,1])bo(s*(w-.08),hi+1.3,1.38,.035,1.42,.035,[120,112,100])}
+      if(lv>=2&&r()<.62&&lib>.65)for(let f=1;f<lv;f++){const y=hi+f*3,w=bl*(.3+r()*.18),pr=Math.min(.5+r()*.18,lib/2);bo(0,y-.07,pr,w,.09,pr,CONC[f%4]);bo(0,y+.92,pr*2-.04,w,.035,.035,garde);for(const s of[-1,1])bo(s*(w-.03),y+.48,pr,.03,.46,pr,garde);if(garde===col)bo(0,y+.45,pr*2-.04,w,.45,.04,garde);else for(let u=-w+.25;u<w;u+=.42)bo(u,y+.45,pr*2-.04,.014,.45,.014,garde)}
+      else if((st===1||r()<.2)&&lv<3&&lib>.6){const av=Math.min(1.44,lib-.05);const w=bl*(.36+r()*.12),cl=pick(r,ROOF);bo(0,hi+2.72,av/2,w,.035,av/2+.02,cl);for(const s of[-1,1])bo(s*(w-.08),hi+1.3,av-.06,.035,1.42,.035,[120,112,100])}
       if(seed%5<2)bo(bl*.32*(seed%2?1:-1),hi+1.55,.07,.13,.2,.07,[176,178,176]);
       if(lv>1&&r()<.3)bo((r()-.5)*bl*.6,hi+3*(lv-1)+2.35,.2,.42,.27,.18,[232,232,226])}}}
   if(k===3){ // minaret
@@ -253,10 +254,11 @@ export function* buildCity(scene){
   const cells=new Map(),b=W.b,e=[];let o=0;
   while(o<b.length){const s=o,n=b[o+2];const x=b[o+3]/10,z=b[o+4]/10;o+=3+n*2;const i=Math.floor(x/CH),j=Math.floor(z/CH),k=i+','+j;let c=cells.get(k);if(!c)cells.set(k,c={d:Math.hypot((i+.5)*CH,(j+.5)*CH),l:[]});c.l.push(s)}
   for(const n of construire(scene,mats,villes,buildings,landmarks))yield{p:.002,d:0};
+  const blocs=new Map();for(const[k,c]of cells){const[i,j]=k.split(',').map(Number),q=Math.floor(i/2)+','+Math.floor(j/2);let b=blocs.get(q);if(!b)blocs.set(q,b={B:new Buf(),n:0});b.n++;c.bloc=b} // quatre carres voisins dans un seul envoi a la carte graphique
   const list=[...cells.values()].sort((a,c)=>a.d-c.d);let done=0;
-  for(let ci=0;ci<list.length;ci++){const c=list[ci],B=new Buf(),Bd=new Buf(),r=rng(ci*77+5);
-    for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}if(!surRue(p))oneBuilding(B,b[s],b[s+1],p,r,Bd);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
-    for(const[q,det]of[[B,0],[Bd,1]])if(q.i.length){const m=q.mesh(mats.wall);m.userData.det=det;scene.add(m);villes.push(m)}}
+  for(let ci=0;ci<list.length;ci++){const c=list[ci],B=c.bloc.B,Bd=new Buf(),r=rng(ci*77+5);
+    for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}if(!surRue(p)){const q=b[s]<20?raboter(p):p;if(q)oneBuilding(B,b[s],b[s+1],q,r,Bd)}if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
+    for(const[q,det]of[[--c.bloc.n?null:B,0],[Bd,1]])if(q&&q.i.length){const m=q.mesh(mats.wall);m.userData.det=det;scene.add(m);villes.push(m)}}
   for(const n of clore(scene))yield{p:.999,d:0};
   {const e=placeSigns();e.name='enseignes';scene.add(e)};yield{p:1,d:99999}
 }
@@ -265,6 +267,16 @@ export function* buildCity(scene){
 export function releverRoutes(){let n=0;const nx=W.nx;for(const[,w,,q]of W.roads)for(let i=2;i<q.length;i+=2){const ax=q[i-2]/10,az=q[i-1]/10,dx=q[i]/10-ax,dz=q[i+1]/10-az,l=Math.hypot(dx,dz)||1,m=w/2+2;for(let t=0;t<=l;t+=5)for(const o of[-m,0,m]){const x=ax+dx*t/l+dz/l*o,z=az+dz*t/l-dx/l*o,I=Math.floor((x-W.x0)/W.cell),J=Math.floor((z-W.z0)/W.cell);if(I<0||J<0||I>=nx-1||J>=W.nz-1)continue;for(const k of[J*nx+I,J*nx+I+1,(J+1)*nx+I,(J+1)*nx+I+1])if(W.H[k]<.95&&W.H[k]>-9){W.H[k]=.95;n++}}}return n}
 // un batiment dessine en plein milieu d'une rue vient d'une erreur de carte : on ne le construit pas
 function surRue(p){let cx=0,cz=0,r=0;const n=p.length/2;for(let i=0;i<p.length;i+=2){cx+=p[i]/n;cz+=p[i+1]/n}for(let i=0;i<p.length;i+=2)r=Math.max(r,Math.hypot(p[i]-cx,p[i+1]-cz));for(const s of roadHash.near(cx,cz,r)){if(s.c>2)continue;const l=Math.sqrt(s.l2);for(let t=0;t<=l;t+=1.5){const x=s.ax+s.dx*t/l,z=s.az+s.dz*t/l;if(Math.hypot(x-cx,z-cz)<r&&inPoly(p,x,z))return true}}return false}
+// les contours de la carte mordent souvent d'un a trois metres sur la chaussee : on coupe la maison au bord de la rue
+const coupe=(p,nx,nz,k)=>{const o=[],n=p.length/2;for(let i=0;i<n;i++){const j=(i+1)%n,ax=p[i*2],az=p[i*2+1],bx=p[j*2],bz=p[j*2+1],a=ax*nx+az*nz-k,b=bx*nx+bz*nz-k;if(a>=0)o.push(ax,az);if(a*b<0){const t=a/(a-b);o.push(ax+(bx-ax)*t,az+(bz-az)*t)}}return o};
+const aire=p=>{let a=0;for(let i=0,n=p.length;i<n;i+=2){const j=(i+2)%n;a+=p[i]*p[j+1]-p[j]*p[i+1]}return Math.abs(a)/2};
+export const bordRue=s=>s.w/2+(s.c===0?.75:s.c===1?.5:.3);
+function raboter(p0){let p=p0;const A0=aire(p0);for(let tour=0;tour<2;tour++){let cx=0,cz=0,r=0,fait=false;const n=p.length/2;for(let i=0;i<p.length;i+=2){cx+=p[i]/n;cz+=p[i+1]/n}for(let i=0;i<p.length;i+=2)r=Math.max(r,Math.hypot(p[i]-cx,p[i+1]-cz));
+    for(const s of roadHash.near(cx,cz,r+5)){if(s.c>2)continue;const l=Math.sqrt(s.l2),ux=s.dx/l,uz=s.dz/l,m=bordRue(s),t0=s.ax*ux+s.az*uz;let nx=-uz,nz=ux,d=(cx-s.ax)*nx+(cz-s.az)*nz;if(Math.abs(d)>r+m)continue;if(d<0){nx=-nx;nz=-nz}const k=s.ax*nx+s.az*nz;
+      let q=coupe(p,-nx,-nz,-(k+m-.02));if(q.length>5)q=coupe(q,nx,nz,k-m);if(q.length>5)q=coupe(q,ux,uz,t0-.6);if(q.length>5)q=coupe(q,-ux,-uz,-(t0+l+.6));if(q.length<6||aire(q)<.02)continue;
+      p=coupe(p,nx,nz,k+m);fait=true;if(p.length<6||aire(p)<Math.max(9,A0*.35))return null}
+    if(!fait)break}
+  if(p===p0)return p0;const o=[];for(let i=0;i<p.length;i+=2){const n=o.length;if(!n||Math.hypot(p[i]-o[n-2],p[i+1]-o[n-1])>.12)o.push(p[i],p[i+1])}return o.length>5?o:null}
 export const roads=[];export const nodes=new Map();export const key=(x,z)=>Math.round(x*2)+','+Math.round(z*2);
 export function initRoads(){let id=0;
   for(const[c,w,n,q]of W.roads){const p=q.map(v=>v/10),cum=[0];for(let i=2;i<p.length;i+=2)cum.push(cum[i/2-1]+Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]));const R={c,w,n:W.names[n],p,cum,len:cum[cum.length-1],id:id++};roads.push(R);
@@ -289,7 +301,7 @@ export function buildRoads(scene){
   for(const G of cells.values()){const g=new THREE.BufferGeometry(),n=G.p.length;g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));const N=new Int8Array(n);for(let i=1;i<n;i+=3)N[i]=127;g.setAttribute('normal',new THREE.BufferAttribute(N,3,true));g.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(G.c),3,true));
     // une seule face vers le haut, quel que soit le sens du trace
     const ix=G.l.flat(),P=G.p;for(let i=0;i<ix.length;i+=3){const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3;if((P[b+2]-P[a+2])*(P[c]-P[a])-(P[b]-P[a])*(P[c+2]-P[a+2])<0){const t=ix[i+1];ix[i+1]=ix[i+2];ix[i+2]=t}}
-    g.setIndex(ix);const m=new THREE.Mesh(g,mats.road);m.receiveShadow=true;m.renderOrder=1;scene.add(m)}
+    g.setIndex(ix);const m=new THREE.Mesh(g,mats.road);m.receiveShadow=true;m.renderOrder=1;scene.add(m);g.computeBoundingSphere();rues.push(m)}
   // terrains de sport, places, jardins
   const P=[],C=[],I=[];const AC=[[176,128,88],[98,122,66],[150,146,118],[146,138,124]].map(lin);
   for(const[k,q]of W.areas){const s=[];for(let i=0;i<q.length;i+=2)s.push(new THREE.Vector2(q[i]/10,q[i+1]/10));if(s.length<3)continue;
@@ -304,14 +316,21 @@ const dansQuai=(i,j)=>{const x=W.x0+i*W.cell,z=W.z0+j*W.cell;return W.quai&&x>-1
 function terreQuai(scene,c){const p=[],n=[],k=[],tmp=new THREE.Color,d=W.cell;for(const[i,j]of coupes){const x=W.x0+i*d,z=W.z0+j*d;for(const t of[[[x,z],[x,z+d],[x+d,z]],[[x+d,z],[x,z+d],[x+d,z+d]]])decouper(t,(q,mer)=>{let cx=0,cz=0;for(const a of q){cx+=a[0]/q.length;cz+=a[1]/q.length}const y=q.map(a=>{const X=a[0]+(cx-a[0])*.002,Z=a[1]+(cz-a[1])*.002;return ground(X,Z)});let g=c[W.G[(j+1)*W.nx+i]]||c[0];if(mer)g=[.36,.38,.33];tmp.setRGB(g[0],g[1],g[2],THREE.SRGBColorSpace);const e=2,nx=ground(cx-e,cz)-ground(cx+e,cz),nz=ground(cx,cz-e)-ground(cx,cz+e),raide=Math.hypot(nx,nz)>2,N=raide?[0,1,0]:(l=>[nx/l,4/l,nz/l])(Math.hypot(nx,4,nz));
     for(let a=1;a<q.length-1;a++){const T=[0,a,a+1],s=(q[a][0]-q[0][0])*(q[a+1][1]-q[0][1])-(q[a][1]-q[0][1])*(q[a+1][0]-q[0][0]);if(s>0){T[1]=a+1;T[2]=a}for(const o of T){p.push(q[o][0],y[o],q[o][1]);n.push(...N);k.push(tmp.r,tmp.g,tmp.b)}}})}
   const g=new THREE.BufferGeometry();for(const[a,v]of[['position',p],['normal',n],['color',k]])g.setAttribute(a,new THREE.Float32BufferAttribute(v,3));const m=new THREE.Mesh(g,mats.ground);m.receiveShadow=true;scene.add(m)}
+const reliefs=[],rues=[];
+// finesse du relief et des rues selon la distance ; avec la photo aerienne, les rues lointaines sont deja peintes sur le sol
+export function finesse(cam,haut,photo){const P=cam.position;for(const m of reliefs){const b=m.geometry.boundingSphere,d=b.center.distanceTo(P)-b.radius,u=m.userData,l=d>2200?2:d>650?1:0;if(l!==u.lod){u.lod=l;m.geometry.setIndex(u.lods[l])}}const R=haut>250?1e9:photo?900:2400;for(const m of rues){const b=m.geometry.boundingSphere;m.visible=b.center.distanceTo(P)-b.radius<R}}
 export function buildTerrain(scene){
-  const T=30,H=W.H,nx=W.nx,nz=W.nz,cols=[[150,142,112],[122,130,78],[84,102,56],[222,204,160],[66,62,60]],c=cols.map(a=>a.map(v=>v/255)),tmp=new THREE.Color();
-  for(let cz=0;cz<nz-1;cz+=T)for(let cx=0;cx<nx-1;cx+=T){const w=Math.min(T,nx-1-cx),h=Math.min(T,nz-1-cz),p=[],n=[],k=[],idx=[];let any=false;
+  const T=60,H=W.H,nx=W.nx,nz=W.nz,cols=[[150,142,112],[122,130,78],[84,102,56],[222,204,160],[66,62,60]],c=cols.map(a=>a.map(v=>v/255)),tmp=new THREE.Color();
+  for(let cz=0;cz<nz-1;cz+=T)for(let cx=0;cx<nx-1;cx+=T){const w=Math.min(T,nx-1-cx),h=Math.min(T,nz-1-cz),p=[],n=[],k=[],idx=[];let any=false,quai=false;
     for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){const X=cx+i,Z=cz+j,a=Z*nx+X,y=H[a];p.push(W.x0+X*W.cell,y,W.z0+Z*W.cell);
       const dx=H[Z*nx+Math.min(nx-1,X+1)]-H[Z*nx+Math.max(0,X-1)],dz=H[Math.min(nz-1,Z+1)*nx+X]-H[Math.max(0,Z-1)*nx+X],l=Math.hypot(dx,32,dz);n.push(-dx/l,32/l,-dz/l);
       let q=c[W.G[a]];if(y<0)q=[.42,.44,.36];tmp.setRGB(q[0],q[1],q[2],THREE.SRGBColorSpace);k.push(tmp.r,tmp.g,tmp.b)}
-    const s=w+1;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=(cz+j)*nx+cx+i;if(H[a]<-1&&H[a+1]<-1&&H[a+nx]<-1&&H[a+nx+1]<-1)continue;any=true;if(dansQuai(cx+i,cz+j)){coupes.push([cx+i,cz+j]);continue}const b=j*s+i;idx.push(b,b+s,b+1,b+1,b+s,b+s+1)}
-    if(!any)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(k,3));g.setIndex(idx);const m=new THREE.Mesh(g,mats.ground);m.receiveShadow=true;scene.add(m)}
+    const s=w+1;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=(cz+j)*nx+cx+i;if(H[a]<-1&&H[a+1]<-1&&H[a+nx]<-1&&H[a+nx+1]<-1)continue;any=true;if(dansQuai(cx+i,cz+j)){quai=true;coupes.push([cx+i,cz+j]);continue}const b=j*s+i;idx.push(b,b+s,b+1,b+1,b+s,b+s+1)}
+    if(!any)continue;
+    // relief de loin : mailles 2 puis 5 fois plus larges, avec une jupe qui descend au bord pour cacher les joints
+    const lods=[idx];if(!quai)for(const pas of[2,5]){const I=[],pi=m=>{const L=[];for(let v=0;v<m;v+=pas)L.push(v);L.push(m);return L},X=pi(w),Z=pi(h),y=(i,j)=>H[(cz+j)*nx+cx+i];for(let b=0;b<Z.length-1;b++)for(let a=0;a<X.length-1;a++){const i=X[a],i2=X[a+1],j=Z[b],j2=Z[b+1];if(y(i,j)<-1&&y(i2,j)<-1&&y(i,j2)<-1&&y(i2,j2)<-1)continue;I.push(j*s+i,j2*s+i,j*s+i2,j*s+i2,j2*s+i,j2*s+i2)}
+      const jupe=(L,f)=>{for(let q=0;q<L.length-1;q++){const a=f(L[q]),b=f(L[q+1]),o=p.length/3;for(const v of[a,b]){p.push(p[v*3],p[v*3+1]-14,p[v*3+2]);n.push(n[v*3],n[v*3+1],n[v*3+2]);k.push(k[v*3],k[v*3+1],k[v*3+2])}I.push(a,b,o,b,o+1,o,a,o,b,b,o,o+1)}};jupe(X,i=>i);jupe(X,i=>h*s+i);jupe(Z,j=>j*s);jupe(Z,j=>j*s+w);lods.push(I)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(k,3));g.setIndex(idx);const m=new THREE.Mesh(g,mats.ground);m.receiveShadow=true;scene.add(m);if(lods.length>1){m.userData.lods=[g.index,...lods.slice(1).map(I=>new THREE.BufferAttribute(new Uint16Array(I),1))];m.userData.lod=0;g.computeBoundingSphere();reliefs.push(m)}}
   if(coupes.length)terreQuai(scene,c);
   // le reste de l'ile, avec le Karthala
   const I=W.ile,p=[],k=[],idx=[];

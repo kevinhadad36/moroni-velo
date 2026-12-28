@@ -39,16 +39,18 @@ void articuler(inout vec3 p,inout vec3 n){int m=int(aB.x+.5);vec4 A=ps(0),B=ps(1
  p.x+=A.y;p.y+=A.x;}`;
 // ---------- la couture : on enroule des anneaux autour d'un axe
 const M={tissu:-6};
+// version de loin : moitie moins d'anneaux et de cotes (environ 5 fois moins de triangles)
+let DE_LOIN=false;export const deLoin=f=>{DE_LOIN=true;try{return f()}finally{DE_LOIN=false}};
 export class Couture{constructor(fixe=0){this.fx=fixe?ET.fixe:0;this.p=[];this.c=[];this.u=[];this.b=[];this.i=[];this.no=[]}
   // anneaux [y, largeur, devant, derriere, dx, dz, carre] ; membre et poids(x,y,z) ; T : placement ; pli : ondulation du tissu
-  tube(A,{seg=14,col,mat=.99,membre=0,poids,T=null,haut=true,bas=true,pli=0,np=5,bais=0,plat=null,et=0}){const C=new THREE.Color(col),v=new THREE.Vector3,d0=this.p.length/3;
+  tube(A,{seg=14,col,mat=.99,membre=0,poids,T=null,haut=true,bas=true,pli=0,np=5,bais=0,plat=null,et=0}){if(DE_LOIN){seg=Math.max(6,Math.round(seg*.45));A=A.filter((r,i)=>i%2===0||i===A.length-1);pli=0}const C=new THREE.Color(col),v=new THREE.Vector3,d0=this.p.length/3;
     const met=(x,y,z,f=1)=>{v.set(x,y,z);if(T)v.applyMatrix4(T);this.p.push(v.x,v.y,v.z);const c=plat?new THREE.Color(plat(x,y,z)||col):C;this.c.push(c.r*f,c.g*f,c.b*f);this.u.push(mat,et?et+this.fx:.01);const w=poids(v.x,v.y,v.z);this.b.push(membre,w[0],w[1]||0,w[2]||0)};
     const y0=A[0][0],y1=A[A.length-1][0];for(const[y,rx,rf,rb,dx=0,dz=0,e=1]of A)for(let s=0;s<seg;s++){const a=s/seg*Math.PI*2,sa=Math.sin(a),ca=Math.cos(a),k=pli?1+pli*Math.sin(a*np+y*9)*(1+.6*Math.sin(y*31+a*2)):1;met(dx+rx*Math.sign(ca)*Math.pow(Math.abs(ca),e)*k,y+bais*sa*(y1-y)/(y1-y0),dz+(sa>0?rf:rb)*Math.sign(sa)*Math.pow(Math.abs(sa),e)*k)}
     const mont=A[A.length-1][0]>=A[0][0];const f=(a,b,c)=>mont?this.i.push(a,c,b):this.i.push(a,b,c);
     for(let r=0;r<A.length-1;r++)for(let s=0;s<seg;s++){const a=d0+r*seg+s,b=d0+r*seg+(s+1)%seg,c=a+seg,d=b+seg;f(a,b,c);f(b,d,c)}
     const bout=(r,s)=>{const[y,,,,dx=0,dz=0]=A[r],o=this.p.length/3;met(dx,y,dz);for(let q=0;q<seg;q++){const a=d0+r*seg+q,b=d0+r*seg+(q+1)%seg;s?f(o,a,b):f(o,b,a)}};if(bas)bout(0,mont);if(haut)bout(A.length-1,!mont);return this}
   // forme toute faite de three.js
-  forme(g,col,T,{mat=.99,membre=0,poids,et=0}){const C=new THREE.Color(col),v=new THREE.Vector3,d=this.p.length/3,P=g.attributes.position;for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(T);this.p.push(v.x,v.y,v.z);this.c.push(C.r,C.g,C.b);this.u.push(mat,et?et+this.fx:.01);const w=poids(v.x,v.y,v.z);this.b.push(membre,w[0],w[1]||0,w[2]||0)}const I=g.index;for(let i=0;i<(I?I.count:P.count);i++)this.i.push(d+(I?I.getX(i):i));return this}
+  forme(g,col,T,{mat=.99,membre=0,poids,et=0}){if(DE_LOIN){g.computeBoundingSphere();if(g.boundingSphere.radius<.03)return this;if(g.type==='SphereGeometry'){const q=g.parameters;g=new THREE.SphereGeometry(q.radius,7,5,q.phiStart,q.phiLength,q.thetaStart,q.thetaLength)}}const C=new THREE.Color(col),v=new THREE.Vector3,d=this.p.length/3,P=g.attributes.position;for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(T);this.p.push(v.x,v.y,v.z);this.c.push(C.r,C.g,C.b);this.u.push(mat,et?et+this.fx:.01);const w=poids(v.x,v.y,v.z);this.b.push(membre,w[0],w[1]||0,w[2]||0)}const I=g.index;for(let i=0;i<(I?I.count:P.count);i++)this.i.push(d+(I?I.getX(i):i));return this}
   geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));g.setAttribute('aB',new THREE.Float32BufferAttribute(this.b,4));g.setIndex(this.i);g.computeVertexNormals();return g}}
 const Tm=(x,y,z,rx=0,ry=0,rz=0,s=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),Array.isArray(s)?new THREE.Vector3(...s):new THREE.Vector3(s,s,s));
 // ---------- poids
