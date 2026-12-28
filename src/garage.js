@@ -9,8 +9,11 @@ import {VEH} from './conduite.js';
 import {motoExt,auto} from './vehicules.js';
 export const CATALOGUE={
   moto:{prix:22500,bien:60,permis:'moto',avant:'velo',txt:'Deux fois plus rapide que le vélo. Des livraisons plus longues et mieux payées.',sac:20},
-  puce:{prix:125000,bien:150,permis:'auto',avant:'moto',txt:'Une petite voiture ronde. Elle ouvre les courses de taxi.',sac:40},
-  ravi:{prix:225000,bien:250,permis:'auto',avant:'puce',txt:'Un petit 4x4 qui passe bien sur les pistes.',sac:40}};
+  puce:{prix:125000,bien:150,permis:'auto',avant:'moto',txt:'Petite, ronde, la plus facile à guider : parfaite pour les ruelles. Elle ouvre les courses de taxi.',sac:40},
+  mina:{prix:160000,bien:180,permis:'auto',avant:'puce',txt:'Légère et vive : elle démarre fort, freine court et tourne au quart de tour. Pour ceux qui aiment conduire.',sac:40},
+  kapu:{prix:200000,bien:220,permis:'auto',avant:'puce',txt:'Douce et stable : elle suit la rue presque toute seule. Idéale pour le taxi.',sac:40},
+  ravi:{prix:225000,bien:250,permis:'auto',avant:'puce',txt:'Il garde sa vitesse sur les pistes et dans la terre. Il penche un peu dans les virages.',sac:40},
+  mbeba:{prix:300000,bien:300,permis:'auto',avant:'puce',txt:'Long et lourd : il faut anticiper, mais il passe partout et porte beaucoup plus.',sac:60}};
 export const PERMIS={moto:{nom:'Permis moto',prix:2500,veh:'moto',n:7},auto:{nom:'Permis voiture',prix:5000,veh:'puce',n:9}};
 const CLIENTS=['Fatima','Said','Mariama','Ali','Zaharia','Nassur','Echata','Ibrahim','Rachida','Moussa','Halima','Abdou','Faouzia','Hamada'];
 const COLIS=['des médicaments','un sac de riz','des cahiers d’école','du poisson frais','un gâteau de fête','des tissus','des mangues','une pièce de moto','un repas chaud','du pain'];
@@ -30,9 +33,10 @@ export function initGarage({scene,aller,S,eco,places,toast,conduite,son,keys,sec
   if(conc){const X=-366,Z=249,A=Math.PI/2,grp=new THREE.Group(),K=new Kit,B=(a,b,c,col,m)=>K.add(new THREE.BoxGeometry(a,b,c),col,m),bas=(x,z)=>ground(x,z);
     for(const[x,z,a,col,f]of[[X-5.2,Z-.4,0,'#2f6f8f','#285f7b'],[X-.6,Z+3.6,Math.PI/2,'#a4452c','#8d3a25']]){const y=bas(x,z)+1.3,M=(dx,dy,dz)=>T(x,y,z,0,a,0).multiply(T(dx,dy,dz));B(2.44,2.6,6.06,col,M(0,0,0));for(let i=-9;i<=9;i++)for(const s of[-1,1])B(.05,2.3,.14,f,M(s*1.235,0,i*.31));for(const s of[-1,1])B(.05,2.4,.05,'#d9d9d2',M(s*.25,0,3.06));obstacle({x,z,a,hx:1.25,hz:3.05})}
     const m=new THREE.Mesh(K.geo(),mats.solid);m.castShadow=m.receiveShadow=true;grp.add(m);const au=new THREE.InstancedMesh(auto('puce'),mats.solid,1);au.setMatrixAt(0,T(X,bas(X,Z)+.02,Z,0,A,0));au.setColorAt(0,new THREE.Color('#2e8b57'));au.castShadow=au.receiveShadow=true;au.frustumCulled=false;grp.add(au);scene.add(grp);
+    const essais=()=>{const e=E();e.essais=Object.keys(CATALOGUE).filter(v=>VEH[v].type==='auto'&&!e.vehicules.includes(v));e.vehicules.push(...e.essais);e.essaiAuto=true};
     const o={x:X,z:Z,a:A,hx:.85,hz:1.9};obstacle(o);cache={x:X,z:Z,a:A,libre:()=>!E().vehicules.includes('puce'),yAller(){eco.fermer();if(job)job=null;aller(X+5.2,Z+.2,-Math.PI/2)},maj(){const la=!E().vehicules.includes('puce');au.visible=la;o.x=la?X:1e6},
-      prendre(){const e=E();if(e.vehicules.includes('puce'))return;e.vehicules.push('puce');e.essaiAuto=true;S.x=X;S.z=Z;S.a=A;S.v=0;prendre('puce');cache.maj();toast('Voiture d’essai','Mode concepteur : rien à payer. Pour la rendre : bouton « Travail ».')},
-      rendre(){const e=E();e.vehicules=e.vehicules.filter(v=>v!=='puce');e.essaiAuto=false;if(S.veh==='puce')prendre('velo');else eco.sauver();cache.maj();toast('Voiture rendue','Elle est de nouveau cachée derrière la douane.')}};cache.maj()}
+      prendre(){const e=E();if(e.vehicules.includes('puce'))return;essais();S.x=X;S.z=Z;S.a=A;S.v=0;prendre('puce');cache.maj();toast('Voiture d’essai','Rien à payer. Pour essayer les autres modèles ou la rendre : bouton « Travail ».')},
+      rendre(){const e=E(),L=e.essais||['puce'];e.vehicules=e.vehicules.filter(v=>!L.includes(v));e.essaiAuto=false;e.essais=null;if(L.includes(S.veh))prendre('velo');else eco.sauver();cache.maj();toast('Voitures rendues','La verte est de nouveau cachée derrière la douane.')}};if(E().essaiAuto&&!E().essais){E().vehicules=E().vehicules.filter(v=>v!=='puce');essais();eco.sauver()}cache.maj()}
   // ---------- repère : un anneau et une colonne de lumière à l'endroit où aller
   const rep=new THREE.Group(),mr=new THREE.MeshBasicMaterial({color:'#f3c659',transparent:true,opacity:.85,depthWrite:false}),mc=new THREE.MeshBasicMaterial({color:'#f3c659',transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
   const ann=new THREE.Mesh(new THREE.RingGeometry(2.3,2.8,40).rotateX(-Math.PI/2),mr),col=new THREE.Mesh(new THREE.CylinderGeometry(2.5,2.5,1,28,1,true),mc);{const P=col.geometry.attributes.position,C=new Float32Array(P.count*3);for(let i=0;i<P.count;i++)C.fill(P.getY(i)>0?0:1,i*3,i*3+3);col.geometry.setAttribute('color',new THREE.BufferAttribute(C,3));mc.vertexColors=true}rep.add(ann,col);rep.visible=false;scene.add(rep);
@@ -63,8 +67,8 @@ export function initGarage({scene,aller,S,eco,places,toast,conduite,son,keys,sec
       else{if(job)p.append(el('p',{textContent:job.taxi?`Course en cours pour ${job.nom} : ${kmf(job.paie)}.`:`Livraison en cours pour ${job.nom} : ${kmf(job.paie)}.`}),btn('Annuler',()=>{job=null;eco.fermer()}));
         else p.append(el('p',{textContent:t==='auto'?'Va chercher un client, puis dépose-le. Conduis doucement : les chocs font baisser le prix.':'Porte un colis à quelqu’un. Plus c’est loin, mieux c’est payé.'}),btn(t==='auto'?'Prendre une course de taxi':'Prendre une livraison',()=>{eco.fermer();nouvelle()},'ecop-go'));
         p.append(el('h3',{textContent:'Tes véhicules'}));for(const v of e.vehicules)p.append(el('div',{className:'ecop-l'},el('span',{textContent:VEH[v].nom}),S.veh===v?el('small',{className:'ok',textContent:'Tu l’utilises'}):btn('Prendre',()=>{if(Math.abs(S.v)>1){toast('Arrête-toi d’abord','');return}prendre(v);eco.fermer()})));
-        if(cache)p.append(el('h3',{textContent:'Mode concepteur'}),e.essaiAuto?btn('Rendre la voiture d’essai',()=>{if(Math.abs(S.v)>1){toast('Arrête-toi d’abord','');return}eco.fermer();cache.rendre()}):cache.libre()?btn('M’emmener à la voiture d’essai',cache.yAller,'ecop-go'):el('p',{className:'ecop-s',textContent:'Tu as déjà cette voiture.'}));
-        if(e.vehicules.length<4)p.append(el('p',{className:'ecop-s',textContent:'Pour une moto ou une voiture : le garage, près du marché Volo-Volo (voir la carte).'}))}})}
+        if(cache)p.append(el('h3',{textContent:'Mode concepteur'}),e.essaiAuto?btn('Rendre les voitures d’essai',()=>{if(Math.abs(S.v)>1){toast('Arrête-toi d’abord','');return}eco.fermer();cache.rendre()}):cache.libre()?btn('M’emmener à la voiture d’essai',cache.yAller,'ecop-go'):el('p',{className:'ecop-s',textContent:'Tu as déjà cette voiture.'}));
+        if(e.vehicules.length<=Object.keys(CATALOGUE).length)p.append(el('p',{className:'ecop-s',textContent:'Pour une moto ou une voiture : le garage, près du marché Volo-Volo (voir la carte).'}))}})}
   function prendre(v){if(job)job=null;conduite.changer(v);E().veh=v;eco.sauver();eco.majHud()}
   // au chargement : retrouver son véhicule
   {const e=E();if(!e.vehicules.includes(e.veh))e.veh='velo';if(e.veh!=='velo')conduite.changer(e.veh)}
