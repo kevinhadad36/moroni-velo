@@ -57,6 +57,7 @@ body.bande #where,body.bande #mini,body.bande #toast{top:calc(58px + env(safe-ar
 body.bande #eco{top:calc(58px + env(safe-area-inset-top,0px) + 64px)}
 #guide{left:max(18px,env(safe-area-inset-left));top:calc(max(16px,env(safe-area-inset-top)) + 104px);background:var(--panel);border-radius:12px;padding:10px 12px;max-width:min(62vw,330px);font-size:14px;text-shadow:none}#guide b{color:var(--gold)}#guide button{font:700 13px Figtree,sans-serif;color:var(--ink);background:#ffffff1f;border:0;border-radius:8px;padding:7px 10px;margin:8px 6px 0 0;cursor:pointer}
 #eco.neuf .eco-a,#eco.neuf .eco-b{display:none}#eco .eco-e{color:var(--gold);border-color:#f3c65980!important}
+#bulles div{position:fixed;transform:translate(-50%,-100%);background:#fbf7ecf0;color:#1c2a30;border-radius:12px;padding:6px 11px;font-weight:700;font-size:14px;line-height:1.25;max-width:min(64vw,240px);width:max-content;text-align:center;pointer-events:none;transition:opacity .2s}#bulles small{display:block;font-weight:500;opacity:.75;font-size:12px}
 #mission{left:50%;transform:translateX(-50%);top:max(16px,env(safe-area-inset-top));background:var(--gold);color:#1c2a30;border-radius:999px;padding:8px 16px;font-weight:800;font-size:15px;text-shadow:none;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}body.bande #mission{top:calc(58px + env(safe-area-inset-top,0px))}
 body.bande #guide{top:calc(146px + env(safe-area-inset-top,0px))}
 #act{left:50%;transform:translateX(-50%);bottom:calc(92px + var(--safe-b));background:var(--gold);color:#1c2a30;border:0;border-radius:999px;padding:14px 24px;font:800 17px Figtree,sans-serif;box-shadow:0 4px 18px #0006;cursor:pointer;text-shadow:none;max-width:90vw}#act.off{background:#14252ed9;color:var(--ink);cursor:default}
@@ -89,6 +90,7 @@ body.bande #fxp{top:44px}
 <div class="hud" id="help"><span class="k"><b>Flèches ou ZQSD</b> pour rouler, <b>Maj</b> pour sprinter, <b>Espace</b> pour freiner, <b>C</b> pour cabrer le vélo. <b>B</b> : klaxon, <b>V</b> : changer de vue, <b>M</b> : carte. Glisse la souris pour regarder.</span><span class="t"><b>Pouce gauche</b> : pousse vers l’avant pour pédaler, sur les côtés pour tourner. Glisse à droite pour regarder. Balade-toi tranquille : la carte ronde t’emmène où tu veux.</span></div>
 <div class="hud" id="eco"></div><div class="hud" id="guide" hidden></div><button class="hud" id="act" hidden></button>
 <div class="hud" id="stick"><i></i></div><button class="hud" id="brake">Frein</button><button class="hud rond" id="cabre">Cabrer</button><button class="hud rond" id="klax">Klaxon</button><button class="hud rond" id="vueb">Vue</button><div class="hud" id="mission" hidden></div>
+<div id="bulles" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
 <div id="bande" role="status" hidden></div>
 <div id="fxp" role="dialog" aria-modal="true" aria-label="Effets visuels" hidden></div>
