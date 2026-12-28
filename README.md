@@ -3,7 +3,7 @@
 Jeu 3D dans le navigateur : on survole Moroni (Comores), puis on roule librement à vélo.
 Jouer : https://kevinhadad36.github.io/moroni-velo/
 
-- `tools/prepare.py` : transforme les données libres en fichiers du jeu (`public/moroni.json`, `public/relief.bin`). Pour agrandir la zone, changer `S,W,N,E` et retélécharger les données.
+- `tools/prepare.py` : transforme les données libres en fichiers du jeu (`public/moroni.json`, `public/relief.bin`). Pour une autre région ou une autre île : l'ajouter dans `tools/regions.json`, puis `python tools/prepare.py <id>` ; le jeu la charge avec `?region=<id>` et la propose aux joueurs dès qu'elle est inscrite dans `public/regions.json`.
 - `tools/ortho.py` : découpe la photo aérienne 2017 (10 cm, CC-BY 4.0, projet AMCC/UE) en `public/ortho/` (vue d'ensemble + morceaux de 256 m). Télécharger d'abord `data/ortho/moroni_2017.tif` : https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/67e3bfad08fb36a03a0ba4e8/0/67e3bfad08fb36a03a0ba4e9.tif (700 Mo).
 - Bâtiments manquants : `data/overture_buildings.parquet` (Overture Maps, release 2026-12-16, Google Open Buildings + Microsoft), lu par `prepare.py`.
 - `src/priere.js` + `src/lieu.js` : le jeu se met en pause pendant les prières **à l'heure du lieu du joueur** (une touche suffit : villes proposées d'après le fuseau de l'appareil, recherche parmi une centaine de villes, ou position de l'appareil, demandée seulement s'il touche le bouton, jamais envoyée). Fuseau IANA + heure d'été via Intl, méthodes 18°/17°, 15°/15°, 12°/12°, réglage ±minutes par prière, règle de l'angle pour l'été dans le nord. Bande jaune 10 min avant ; Jumu'a le vendredi du lieu. En local, `?decal=<minutes>` simule une autre heure.
@@ -27,3 +27,5 @@ Jouer : https://kevinhadad36.github.io/moroni-velo/
 
 Rues et bâtiments © les contributeurs OpenStreetMap (ODbL). Relief : Terrain Tiles (Mapzen, SRTM/NASA).
 Les façades ordinaires, les hauteurs non renseignées et la végétation sont inventées ; les lieux connus sont approchés d'après photos.
+- `src/regions.js` + `src/voyage.js` : passer d'une région à l'autre (route, minibus à la gare, bateau des îles au port). Chaque région est chargée à neuf, avec la descente depuis le ciel.
+- `src/mer.js` : barque à moteur, jet-ski, dauphins. `src/jeux.js` : courses (inscription gratuite) et foot à 5.
