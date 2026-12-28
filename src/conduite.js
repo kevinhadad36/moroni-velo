@@ -21,7 +21,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   const faits={};let rec=0;try{rec=+localStorage.getItem('mv_cabre')||0}catch{}
   // en voiture, on se voit de l'exterieur par defaut (bien plus facile a guider) ; le choix du joueur est garde
   const vueDe=t=>{try{const r=localStorage.getItem(t==='auto'?'mv_vue_auto':'mv_vue');return r===null?t==='auto':r==='1'}catch{return t==='auto'}};let ext=vueDe('velo');
-  Object.assign(S,{veh:'velo',wh:0,whv:0,whd:0,chute:0,chocs:0,moteur:0,camA:null,elan:0});
+  Object.assign(S,{veh:'velo',wh:0,whv:0,whd:0,chute:0,chocs:0,gaz:0,frn:0,glisse:0,passe:0,rap:0,regime:0,camA:null,elan:0});
   // vue du conducteur et vue de l'exterieur, fabriquees au premier usage
   function modele(v){if(faits[v])return faits[v];const V=VEH[v];let p,e;if(v==='velo'){p=makeBike();e=veloExt(mats.solid)}else if(v==='moto'){p=motoPoste(mats.solid);e=motoExt(mats.solid)}else{p=autoPoste(mats.solid,v,V.teinte);e=inst(auto(v),V.teinte)}
     if(V.type!=='velo')p.traverse(o=>{if(o.isMesh)o.receiveShadow=true});p.visible=e.visible=false;scene.add(p,e);return faits[v]={p,e}}
@@ -79,10 +79,10 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
       if(voit)S.elan=clamp(S.elan+(up>.7&&Math.abs(S.st)<.3&&!S.off&&av0>V.top*.85?dt/3.5:-dt*1.5),0,1);
       const top=(voit?(fast?V.sprint:lerp(V.top,V.sprint,S.elan)):V.top)*(S.off?V.hors:1)*clamp(1-sl*.9,.6,1.12);
       if(voit){const q=Math.min(1,Math.abs(S.st)),vm=lerp(V.sprint,V.vir,q);if(av0>vm)S.v-=Math.sign(S.v)*Math.min(av0-vm,8*q*dt)}
-      if(up&&S.v>-.3)S.v+=(S.v<top?V.acc*up*(1-Math.max(0,S.v)/top*.92):-1.5)*dt;S.v-=clamp(sl,-.3,.3)*2.4*dt*(av0>.3?1:0);S.v-=S.v*(up?.015:.24)*dt;if(S.off&&S.v>top)S.v-=(S.v-top)*1.6*dt;
+      if(up&&S.v>-.3)S.v+=(S.v<top?V.acc*(S.passe>0?.45:1)*up*(1-Math.max(0,S.v)/top*.92):-1.5)*dt;S.v-=clamp(sl,-.3,.3)*2.4*dt*(av0>.3?1:0);S.v-=S.v*(up?.015:.24)*dt;if(S.off&&S.v>top)S.v-=(S.v-top)*1.6*dt;
       if(br||(dn&&S.v>.25)||(up&&S.v<-.3))S.v-=Math.sign(S.v)*Math.min(Math.abs(S.v),V.frein*(FXmouille()>.5?.72:1)*dt);else if(dn)S.v=Math.max(-4.5,S.v-3*dt);if(!up&&!dn&&Math.abs(S.v)<.15)S.v=0;
       const av=Math.abs(S.v);yaw=-S.st*Math.sign(S.v||1)*Math.min(av*Math.tan(V.braq)/V.emp,V.lat/Math.max(av,1),voit?1.35:9);if(voit&&up)yaw+=guider(V,sr,av,dt);if(V.type==='moto'&&sr&&av<.6)yaw=-S.st*.7;
-      S.moteur=lerp(S.moteur,clamp(.12+.88*((av%7.5)/7.5*.6+av/top*.4)+(up?.08:0),0,1),1-Math.exp(-dt*7))}
+      /* pour le son : pedales, et pneus qui crient en virage serre ou au gros freinage */S.gaz=S.v<-.2?dn:up;S.frn=br||(dn&&S.v>.25)?1:0;S.glisse=S.off?0:Math.max(clamp((Math.abs(yaw)*av/V.lat-.82)*5,0,1)*clamp((av-8)/5,0,1),br&&av>7?.7:0)}
     const oa=S.a;S.a+=yaw*dt;const av=Math.abs(S.v),ox=S.x,oz=S.z;S.x+=Math.sin(S.a)*S.v*dt;S.z+=Math.cos(S.a)*S.v*dt;circulation(dt,V.R);if(V.av){const mx=S.x,mz=S.z;collide(V.av,V.R);collide(-V.av,V.R);/* coincee entre deux murs : rester en place au lieu de trembler */if(S.coince<4&&Math.hypot(S.x-mx,S.z-mz)>.1+av*dt){S.x=ox;S.z=oz;S.a=oa;S.v*=.6}}else collide(0,V.R);
     const B=26;if(S.x<W.x0+B||S.x>W.x1-B||S.z<W.z0+B||S.z>W.z1-B){S.x=clamp(S.x,W.x0+B,W.x1-B);S.z=clamp(S.z,W.z0+B,W.z1-B);S.v*=.8;toast('Fin de la zone','Le reste de Ngazidja viendra plus tard. Fais demi-tour.')}
     // bord de mer : on longe le rivage au lieu de rebondir

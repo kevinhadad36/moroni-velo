@@ -2,15 +2,14 @@
 // Tout est fabrique par le code (bruits filtres), rien n'est telecharge, aucune musique. Volume volontairement bas.
 import {clamp,lerp,ground,occAt} from './util.js';
 import {roads} from './city.js';
-export function initSons({snd,S,traffic,stalls,heure,nuit}){
-  let c=null,sortie,bruit,mot,autos,marche,t=0,prochain={coq:6,chevre:14,marteau:9,oiseau:3,klaxon:8,chien:20},cache={n:0,t:0};const r=Math.random;
+import {initMoteur} from './moteur.js';
+export function initSons({snd,S,ext,traffic,stalls,heure,nuit}){
+  let c=null,sortie,bruit,moteur,marche,t=0,prochain={coq:6,chevre:14,marteau:9,oiseau:3,klaxon:8,chien:20},cache={n:0,t:0};const r=Math.random;
   const volume=.5; // reglage general du boucan
   function preparer(){if(c||!snd.c)return!!c;c=snd.c;sortie=c.createGain();sortie.gain.value=0;const lim=c.createDynamicsCompressor();lim.threshold.value=-18;sortie.connect(lim).connect(c.destination);
     bruit=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=bruit.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=r()*2-1;
     const boucle=()=>{const s=c.createBufferSource();s.buffer=bruit;s.loop=true;s.start(0,r()*2);return s};
-    // un moteur : des explosions (dent de scie grave) et du souffle
-    const moteur=(f,q)=>{const o=c.createOscillator(),o2=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain(),n=boucle(),nf=c.createBiquadFilter(),ng=c.createGain(),p=c.createStereoPanner();o.type='sawtooth';o2.type='square';lp.type='lowpass';lp.frequency.value=f;lp.Q.value=q;nf.type='bandpass';nf.frequency.value=f*1.6;nf.Q.value=.6;ng.gain.value=.5;g.gain.value=0;o.connect(lp);o2.connect(lp);lp.connect(g);n.connect(nf).connect(ng).connect(g);g.connect(p).connect(sortie);o.start();o2.start();return{o:o.frequency,o2:o2.frequency,lp:lp.frequency,g:g.gain,p:p.pan}};
-    mot=moteur(420,1.2);autos=[moteur(260,.7),moteur(260,.7),moteur(260,.7)];
+    moteur=initMoteur({c,snd,S,bruit,place,sortie,ext});
     // la rumeur du marche : trois « voix » de souffle qui montent et descendent
     marche=[430,820,1350].map(f=>{const n=boucle(),b=c.createBiquadFilter(),g=c.createGain();b.type='bandpass';b.frequency.value=f;b.Q.value=2.2;g.gain.value=0;n.connect(b).connect(g).connect(sortie);return{g:g.gain,f,x:r()*9}});return true}
   // place un son : volume selon la distance, gauche ou droite selon la direction du regard
@@ -30,11 +29,9 @@ export function initSons({snd,S,traffic,stalls,heure,nuit}){
   // choc du joueur : un coup sourd, plus de la tole pour une voiture
   function choc(f,quoi){if(!preparer()||!snd.on)return;const out=voie({v:1,p:0},.5*clamp(f,.15,1)),t0=c.currentTime,s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();s.buffer=bruit;b.type='lowpass';b.frequency.value=quoi==='roue'?240:620;g.gain.setValueAtTime(1,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.2);s.connect(b).connect(g).connect(out);s.start(t0,r());s.stop(t0+.25);if(quoi==='auto')marteau(S.x,S.z)}
   const lieu=(a,b)=>{const A=r()*6.283,d=a+r()*(b-a);return[S.x+Math.cos(A)*d,S.z+Math.sin(A)*d]};
-  function update(dt){t+=dt;if(!preparer())return;const n=c.currentTime,on=snd.on&&S.mode==='ride';sortie.gain.setTargetAtTime(on?volume:0,n,.25);if(!on)return;
-    // le moteur du joueur
-    const v=S.veh==='velo'?0:1,m=S.moteur||0,moto=S.veh==='moto',f=moto?34+m*92:26+m*62;mot.o.setTargetAtTime(f,n,.05);mot.o2.setTargetAtTime(f*.5,n,.05);mot.lp.setTargetAtTime((moto?380:210)+m*(moto?900:420),n,.06);mot.g.setTargetAtTime(v*(moto?.11:.075)*(.55+m*.6),n,.08);
-    // les trois voitures les plus proches
-    const L=[];for(const q of traffic.cars)if(q.R){const d=(q.x-S.x)**2+(q.z-S.z)**2;if(d<4900)L.push([d,q])}L.sort((a,b)=>a[0]-b[0]);autos.forEach((a,i)=>{const q=L[i]&&L[i][1];if(!q){a.g.setTargetAtTime(0,n,.2);return}const p=place(q.x,q.z,9),u=clamp(q.v/9,0,1);a.o.setTargetAtTime(27+u*34+(q.i%5)*2,n,.12);a.o2.setTargetAtTime(13+u*17+(q.i%5),n,.12);a.lp.setTargetAtTime(170+u*260,n,.1);a.p.setTargetAtTime(p.p,n,.1);a.g.setTargetAtTime(.17*p.v*(.5+u*.6),n,.12)});
+  function update(dt){t+=dt;if(!preparer())return;const n=c.currentTime,on=snd.on&&S.mode==='ride';sortie.gain.setTargetAtTime(on?volume:0,n,.25);moteur.update(dt,on);if(!on)return;
+    // les voitures les plus proches (le moteur du joueur est dans moteur.js)
+    const L=[];for(const q of traffic.cars)if(q.R){const d=(q.x-S.x)**2+(q.z-S.z)**2;if(d<4900)L.push([d,q])}L.sort((a,b)=>a[0]-b[0]);moteur.rue(L,dt);
     // la rumeur du marche selon le nombre d'etals autour
     if(t-cache.t>1){cache.t=t;cache.n=0;for(const s of stalls.h.near(S.x,S.z,45)){const d=Math.hypot(s[0]-S.x,s[2]-S.z);if(d<50)cache.n+=1-d/50}for(const p of traffic.ppl)if(p.R){const d=Math.hypot(p.x-S.x,p.z-S.z);if(d<22)cache.n+=(1-d/22)*.5}}
     const jour=1-nuit(),mv=clamp(cache.n/14,0,1)*(.25+.75*jour);marche.forEach((b,i)=>{b.g.setTargetAtTime(mv*.055*(.45+.55*Math.max(0,Math.sin(t*(3.1+i*.9)+b.x)*Math.sin(t*(1.3+i*.4)+i))),n,.05)});
@@ -47,4 +44,4 @@ export function initSons({snd,S,traffic,stalls,heure,nuit}){
       else if(k==='chien'){prochain[k]=nuit()>.5?18+r()*30:70+r()*80;chien(...lieu(35,120))}
       else if(k==='marteau'){prochain[k]=14+r()*30;if(jour>.6)marteau(...lieu(25,90))}
       else{prochain[k]=2.5+r()*6;if(jour>.35&&!(S.ville=occAt(S.x,S.z)&1))oiseau(...lieu(8,40))}}}
-  return{update,klaxon,sonnette,choc}}
+  return{update,klaxon,sonnette,choc,get moteur(){return moteur}}}
