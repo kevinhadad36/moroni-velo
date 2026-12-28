@@ -166,7 +166,7 @@ export class Traffic{
     const di=Math.hypot(p.x-x,p.z-z);p.tps=(p.tps||p.ph)+dt;if(di<45||((this.img|0)+p.i)%3===0){allure(Po,p.pas,p.vit<.12?0:p.vit,p.co,p.tps,.75+(p.ph%1)*.5);Po.t=p.pas;if(p.t===3){const b=Po.b[1];b[0]=0;b[1]=1.5;b[2]=2.1;b[3]=1.6;Po.dosz*=.4;Po.tetey*=.3}ecrire(p.m.lig+p.i,Po)}
     p.m.setMatrixAt(p.i,T(p.x,ground(p.x,p.z)+(Math.abs(p.lat)<w?.16:.08)+.03,p.z,0,p.a,0,gr))}
   update(dt,x,z,t,bike,first){const o=O;this.img=(this.img|0)+1;
-    for(const c of this.cars){if(!c.R||Math.hypot(c.x-x,c.z-z)>260&&c.x<1e5){if(c.R||first||this.r()<.03)this.spawn(c,x,z,240,first)}
+    for(const c of this.cars){if(this.ferme){/* rue fermee pour une course */c.R=null;c.x=c.z=1e6;c.v=0;continue}if(!c.R||Math.hypot(c.x-x,c.z-z)>260&&c.x<1e5){if(c.R||first||this.r()<.03)this.spawn(c,x,z,240,first)}
       if(!c.R){c.x=1e6;c.z=1e6;continue}
       let lim=c.top*(c.R.c===0?1.25:.8);at(c.R,c.s,o);const fx=o.dx*c.dir,fz=o.dz*c.dir;const see=(X,Z,k,lg=1.7)=>{const ex=X-c.x,ez=Z-c.z,f=ex*fx+ez*fz,l=Math.abs(ex*fz-ez*fx);if(f>0&&f<k&&l<lg)lim=Math.min(lim,Math.max(0,(f-c.hz-2.1)*1.1))};
       if(c.x<1e5){const l0=lim;see(bike.x,bike.z,14);if(this.gare)see(this.gare.x,this.gare.z,14);

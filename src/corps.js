@@ -5,7 +5,7 @@ import {HA,GE,CH} from './allure.js';
 const EP=1.425,EX=.182,CO=1.135,PO=.885; // epaule (hauteur, ecart), coude, poignet
 const cl=(v,a,b)=>v<a?a:v>b?b:v,ss=(a,b,v)=>{v=cl((v-a)/(b-a),0,1);return v*v*(3-2*v)};
 export const PEAUX=['#7a5038','#6b4430','#8a5c41','#5d3a29'];
-export const PLACES=96,LARG=8; // personnes au plus, cases par personne
+export const PLACES=128,LARG=8; // personnes au plus, cases par personne
 const data=new Float32Array(PLACES*LARG*4);let libre=0;
 export const uPose={value:new THREE.DataTexture(data,LARG,PLACES,THREE.RGBAFormat,THREE.FloatType)};
 uPose.value.minFilter=uPose.value.magFilter=THREE.NearestFilter;uPose.value.generateMipmaps=false;uPose.value.needsUpdate=true;

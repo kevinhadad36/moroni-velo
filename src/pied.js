@@ -4,11 +4,12 @@ import {clamp} from './util.js';
 import {veloExt,motoExt} from './vehicules.js';
 import {joueur,personne} from './corps.js';
 import {allure,vide,melange,HA} from './allure.js';
+import {tirPose} from './jeux.js';
 export function marcheur(mats){const g=new THREE.Group(),m=personne(joueur(),mats.gens,mats.gensOmbre),o=vide(),s=vide();g.add(m);
   // en l'air : on se regroupe, puis on tend les jambes vers le sol
   const saute=(v,c)=>{s.y=HA;s.x=s.lac=s.liste=s.dosy=s.dosz=s.tetey=0;s.dos=.16;s.tete=-.1;s.o[0].fill(0);s.o[1].fill(0);s.j[0]=[.95+c*.2,1.15,-.25,-.03];s.j[1]=[.12-c*.45,.75+c*.3,-.45,.03];s.b[0]=[-.35-c*.3,-.2,.5,.7+c*.5];s.b[1]=[.75,-.2,.35,.9+c*.5];return s};
   // ph : phase du cycle (2 pi = deux pas) ; v : vitesse ; c : part de course 0..1 ; air : hauteur du saut
-  g.userData.o=o;g.userData.pose=(ph,v,c,air,t)=>{allure(o,ph,v,c,t);o.t=ph;if(air)melange(o,o,saute(v,c),clamp(air*5,0,1));m.poser(o)};
+  g.userData.o=o;g.userData.pose=(ph,v,c,air,t)=>{allure(o,ph,v,c,t);o.t=ph;if(air)melange(o,o,saute(v,c),clamp(air*5,0,1));const q=(t-(g.userData.tir??-9))/.36;if(q>=0&&q<1)tirPose(o,q);m.poser(o)};
   // dans l'eau : k = 0 on se tient debout en pedalant, k = 1 on est allonge ; c = 0 brasse, 1 crawl. Rend l'inclinaison du corps.
   const f=vide(),n=vide(),q=vide(),li=THREE.MathUtils.lerp;
   g.userData.nage=(ph,k,c,t,h)=>{if(h>=0){// se hisser : bras au-dessus, puis les mains poussent et un genou monte

@@ -52,7 +52,7 @@ export function stades(o){const{Lieu,T,Bx,Cy,C,forme,texte,sols:lesSols,murs,lam
     for(const s of[-1,1]){const q=[];for(let i=0;i<=20;i++){const a=-P2+i/20*Math.PI;q.push([s*(D+Math.cos(a)*36.5),Math.sin(a)*36.5])}aire(L,s>0?q:q.reverse(),.055,'#3b8cc2',G.piste)}
     aire(L,R4(-D-14,-36.5,D+14,36.5),.075,'#46753b',G.herbe);foot(L,105,68,{c1:'#4a7a3e',c2:'#416f37',bord:0,y:.095});
     // couloirs
-    for(let i=0;i<=8;i++){const r=36.6+i*1.2;for(const s of[-1,1]){ligne(L,-D,s*r,D,s*r,.09,.06);arc(L,s*D,0,r,s>0?-P2:P2,s>0?P2:3*P2,.09,.06)}}ligne(L,D,-36.6,D,-46.2,.092,.08);
+    for(let i=0;i<=8;i++){const r=36.6+i*1.2;for(const s of[-1,1]){ligne(L,-D,s*r,D,s*r,.09,.06);arc(L,s*D,0,r,s>0?-P2:P2,s>0?P2:3*P2,.09,.06)}}ligne(L,-D,-36.6,-D,-46.2,.092,.08);
     // tribune principale : deux niveaux, loges, sieges bleus, jaunes et bordeaux
     const U=62,sec=[[-62,-48,BLEU],[-48,-34,JAUNE],[-34,-20,JAUNE],[-20,-8,BORD],[-8,8,'#f4f1ea'],[8,20,BORD],[20,34,JAUNE],[34,48,JAUNE],[48,62,BLEU]],haut=sec.map(([a,b,c])=>[a,b,a===-8?'#23272b':c===JAUNE?JAUNE:c]);
     L.box(2*U,1.5,.35,0,0,-56.9,BL,C.enduit);L.box(2*U,.35,.37,0,1.1,-56.9,BLEU,C.laque);let[v,y]=gradins(L,{v0:-57.2,y0:.9,n:9,secteurs:sec,u0:-U,u1:U});
