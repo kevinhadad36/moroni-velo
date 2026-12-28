@@ -11,11 +11,12 @@ import {initEco} from './economie.js';
 import {initConduite,VEH} from './conduite.js';
 import {initGarage} from './garage.js';
 import {initSons} from './sons.js';
+import {initVoix} from './voix.js';
 import {buildVegetation,updateVegetation,buildProps,updatePools,Traffic,obstacles,far,Kit,T,onSlope} from './life.js';
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search),touch=matchMedia('(pointer:coarse)').matches;
 const say=(p,t)=>{$('#bar i').style.width=(p*100).toFixed(1)+'%';if(t)$('#step').textContent=t};
 const HAZE=new THREE.Color('#c4d3dc');
-let renderer,scene,camera,sun,sea,sky,cond,sons,garage,traffic,props,eco,hemi,amb,fxp;
+let renderer,scene,camera,sun,sea,sky,cond,sons,voix,garage,traffic,props,eco,hemi,amb,fxp;
 const S={mode:'load',x:0,z:0,a:0,v:0,st:0,lx:0,ly:0,ped:0,wheel:0,y:0,pitch:0,roll:0,t:0,dist:0};
 // ---------- qualite : s'adapte a l'appareil
 const TIERS=[{pr:1.6,sh:2048,R:230},{pr:1.25,sh:1536,R:200},{pr:1,sh:1536,R:170},{pr:.85,sh:1024,R:140},{pr:.7,sh:1024,R:110},{pr:.62,sh:0,R:80}];
@@ -58,7 +59,7 @@ function controls(){
   const tenir=(q,k)=>{const b=$(q);b.onpointerdown=e=>{audio();entree[k]=true;b.classList.add('on');b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=()=>{entree[k]=false;b.classList.remove('on')}};tenir('#brake','frein');tenir('#cabre','cabre');$('#klax').onpointerdown=()=>{audio();klaxonner()};$('#vueb').onclick=()=>{if(S.mode==='ride')cond.vue()};
   c.addEventListener('contextmenu',e=>e.preventDefault());$('#mini').onclick=openMap;$('#close').onclick=()=>$('#map').hidden=true;$('#snd').onclick=()=>{audio();snd.on=!snd.on;$('#snd').textContent=snd.on?'Son activé':'Son coupé'};
   addEventListener('resize',size)}
-const klaxonner=()=>{if(S.mode!=='ride')return;if(S.veh==='velo')sons.sonnette();else sons.klaxon(S.x,S.z,S.veh==='moto'?2:0,2,.8);const fx=Math.sin(S.a),fz=Math.cos(S.a);for(const p of traffic.ppl)if(p.R){const dx=p.x-S.x,dz=p.z-S.z,f=dx*fx+dz*fz,l=dx*fz-dz*fx;if(f>0&&f<14&&Math.abs(l)<2.2){const q=Math.sign(l||1);p.fuite=1.3;p.fu=[fz*q,-fx*q]}}};
+const klaxonner=()=>{if(S.mode!=='ride')return;if(S.veh==='velo')sons.sonnette();else sons.klaxon(S.x,S.z,S.veh==='moto'?2:0,2,.8);voix.klaxon();const fx=Math.sin(S.a),fz=Math.cos(S.a);for(const p of traffic.ppl)if(p.R){const dx=p.x-S.x,dz=p.z-S.z,f=dx*fx+dz*fz,l=dx*fz-dz*fx;if(f>0&&f<14&&Math.abs(l)<2.2){const q=Math.sign(l||1);p.fuite=1.3;p.fu=[fz*q,-fx*q]}}};
 let hinted=0;const hint=()=>{if(S.mode==='ride'&&!hinted){hinted=1;setTimeout(()=>$('#help').classList.add('off'),3500)}};
 // ---------- son : vent, mer, pneus. Que du bruit naturel, aucune musique
 const snd={on:true};
@@ -130,7 +131,7 @@ function tick(dt){
   if(S.mode==='load'){intro+=dt;const k=1-Math.exp(-intro*.03);camera.position.copy(cam0).lerp(P0.set(-900,760,620),k);camera.lookAt(look0)}
   else if(S.mode==='fly')flight(dt);
   if(S.mode==='ride'){const n=Math.ceil(dt/.02);for(let i=0;i<n;i++)cond.ride(dt/n);cond.poser();cond.camera(camera.position,camera.quaternion);hud(dt)}
-  if(eco){eco.update(dt,S.t);garage.update(dt,S.t);sons.update(dt)}
+  if(eco){eco.update(dt,S.t);garage.update(dt,S.t);sons.update(dt);voix.update(dt)}
   const h=camera.position.y-Math.max(0,ground(camera.position.x,camera.position.z)),nr=S.mode==='ride'?.12:clamp(h*.05,.3,20);if(Math.abs(camera.near-nr)>nr*.1){camera.near=nr;camera.updateProjectionMatrix()}
   sky.position.copy(camera.position);sea.position.x=camera.position.x;sea.position.z=camera.position.z;
   if(S.mode!=='load'){const low=S.mode==='ride'||(fly&&fly.t/fly.dur>.45);updateVegetation(S.x,S.z,TIERS[tier].R,low);if(low)updatePools(S.x,S.z);traffic.update(dt,S.x,S.z,S.t,S,S.mode==='fly'&&fly.t<.1);props.wires.visible=h<120;if(S.mode==='ride'){const lim=[9000,7000,6000,5000,4000,3000][tier];for(const m of far)m.visible=m.boundingSphere.center.distanceTo(camera.position)<lim;const lb=[9000,6000,4200,3000,2300,1800][tier];for(const m of villes){const b=m.geometry.boundingSphere;m.visible=b.center.distanceTo(camera.position)-b.radius<(m.userData.det?260:lb)}}else{for(const m of far)m.visible=true;for(const m of villes)m.visible=!m.userData.det||h<250}props.boats.position.y=Math.sin(S.t*1.1)*.08;props.dhows.position.y=Math.sin(S.t*.8)*.12}
@@ -155,11 +156,11 @@ async function boot(){
   initRoads();await pause();buildRoads(scene);await raf();
   let t=performance.now();for(const s of buildCity(scene)){waveT=s.d;say(.35+s.p*.4,`${Math.round(s.p*W.nb).toLocaleString('fr-FR')} bâtiments`);if(performance.now()-t>45){await pause();t=performance.now()}}
   bakeAO(occInfo(),W.x0,W.z0);await raf();for(const p of buildVegetation(scene,renderer)){say(.76+p*.16,'Cocotiers et manguiers');if(performance.now()-t>45){await pause();t=performance.now()}}
-  say(.94,'Marchés, taxis et bateaux');await raf();props=buildProps(scene);traffic=new Traffic(scene);sons=initSons({snd,S,traffic,stalls:props.stalls,heure:()=>amb.heure,nuit:()=>FXU.nuit?FXU.nuit.value:0});cond=initConduite({S,keys,entree,toast,scene,traffic,makeBike,son:sons});cond.mouille(()=>FXU.mouille.value);amb.preparer();amb.poserLampes([...props.lampes,...lampesLieux]);amb.creerFaisceaux(25);drawMap();places();controls();fxp=panneau(appliquerFX,()=>tier,()=>amb.pleuvoir());$('#fxb').onclick=()=>{$('#map').hidden=true;fxp.ouvrir()};appliquerFX('*');eco=initEco({scene,S,keys,toast,places:PLACES,recommence:()=>cond.changer('velo')});garage=initGarage({scene,S,eco,places:PLACES,toast,conduite:cond,son:sons,keys,secours:rescue});eco.brancher(garage);if(garage.lieu){const p=garage.lieu,b=document.createElement('button');b.textContent='Garage';b.onclick=()=>goPose(p.pose);$('#list').insertBefore(b,$('#list').children[3]||null)}say(.98,'On descend');await raf();
+  say(.94,'Marchés, taxis et bateaux');await raf();props=buildProps(scene);traffic=new Traffic(scene);sons=initSons({snd,S,traffic,stalls:props.stalls,heure:()=>amb.heure,nuit:()=>FXU.nuit?FXU.nuit.value:0});cond=initConduite({S,keys,entree,toast,scene,traffic,makeBike,son:sons});cond.mouille(()=>FXU.mouille.value);amb.preparer();amb.poserLampes([...props.lampes,...lampesLieux]);amb.creerFaisceaux(25);drawMap();places();controls();fxp=panneau(appliquerFX,()=>tier,()=>amb.pleuvoir());$('#fxb').onclick=()=>{$('#map').hidden=true;fxp.ouvrir()};appliquerFX('*');eco=initEco({scene,S,keys,toast,places:PLACES,recommence:()=>cond.changer('velo')});garage=initGarage({scene,S,eco,places:PLACES,toast,conduite:cond,son:sons,keys,secours:rescue,aller:(x,z,a)=>{$('#map').hidden=true;audio();flyTo(x,z,a,4,160)}});if(garage.cache){const b=document.createElement('button');b.textContent='Voiture d’essai (douane)';b.onclick=()=>garage.cache.yAller();$('#list').prepend(b)}eco.brancher(garage);voix=initVoix({snd,S,traffic,stalls:props.stalls,camera,enTaxi:()=>VEH[S.veh].type==='auto',sansClient:()=>!garage.job});garage.surMerci=()=>voix.reagir('merci',14);if(garage.lieu){const p=garage.lieu,b=document.createElement('button');b.textContent='Garage';b.onclick=()=>goPose(p.pose);$('#list').insertBefore(b,$('#list').children[3]||null)}say(.98,'On descend');await raf();
   let st=startPose();if(Q.has('pos')){const p=Q.get('pos').split(',').map(Number);st=p}
   while(U.wave.value<3200)await raf();say(1);
   document.body.classList.add('ready');S.mode='fly';sun.castShadow=!!TIERS[tier].sh;
   if(Q.has('pos')){flyTo(...st,.2)}else flyTo(...st,8.5);
-  window.G={S,eco,amb,FX,FXU,appliquerFX,syncU,props,camera,renderer,scene,W,goTo,PLACES,keys,tick,TIERS,setTier,get tier(){return tier},landmarks,lieux,nearRoad,flyTo,traffic,occAt,far,ride:d=>cond.ride(d),vehicule:v=>cond.changer(v),cond,garage,sons,entree,obstacles,buildings,roads,ground};}
+  window.G={S,eco,amb,FX,FXU,appliquerFX,syncU,props,camera,renderer,scene,W,goTo,PLACES,keys,tick,TIERS,setTier,get tier(){return tier},landmarks,lieux,nearRoad,flyTo,traffic,occAt,far,ride:d=>cond.ride(d),vehicule:v=>cond.changer(v),cond,garage,sons,voix,snd,entree,obstacles,buildings,roads,ground};}
 function startPose(){const l=landmarks.find(l=>l.k===20);let best=null,bs=-1e9;for(let a=0;a<6.28;a+=.13)for(const d of[40,50,60,75,90,105]){const r=nearRoad(l.cx+Math.cos(a)*d,l.cz+Math.sin(a)*d,14,1);if(!r)continue;const to=Math.atan2(l.cx-r.x,l.cz-r.z);let h=Math.atan2(r.s.dx,r.s.dz);if(Math.cos(h-to)<0)h+=Math.PI;let bl=0;for(let t=.1;t<.85;t+=.05)if(occAt(lerp(r.x,l.cx,t),lerp(r.z,l.cz,t))&1)bl++;const D=Math.hypot(l.cx-r.x,l.cz-r.z);const s=Math.cos(h-to)*7-bl*.6-(D<32?3:0)-(r.s.c?0:.0);if(s>bs){bs=s;best=[r.x,r.z,h]}}const[x,z,h]=best;return[x-Math.cos(h)*1.2,z+Math.sin(h)*1.2,h]}
 boot().catch(e=>{console.error(e);$('#step').textContent=/WebGL/i.test(e.message)?'Ce navigateur ne sait pas afficher la 3D. Essaie avec Chrome ou Safari à jour.':'Le chargement a échoué. Vérifie ta connexion et recharge la page.';$('#bar').style.display='none'});
