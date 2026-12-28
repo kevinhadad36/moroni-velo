@@ -28,6 +28,8 @@ export function initSons({snd,S,ext,traffic,stalls,heure,nuit}){
   function oiseau(x,z){const out=voie(place(x,z,30),.035),f=2600+r()*1600;for(let k=0,n=2+(r()*5|0);k<n;k++){const t0=c.currentTime+.02+k*(.11+r()*.05),o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(f*(1.15+r()*.35),t0+.05);env(g.gain,t0,[[.012,.8],[.07,.0001]]);o.connect(g).connect(out);o.start(t0);o.stop(t0+.09)}}
   // choc du joueur : un coup sourd, plus de la tole pour une voiture
   function choc(f,quoi){if(!preparer()||!snd.on)return;const out=voie({v:1,p:0},.5*clamp(f,.15,1)),t0=c.currentTime,s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();s.buffer=bruit;b.type='lowpass';b.frequency.value=quoi==='roue'?240:620;g.gain.setValueAtTime(1,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.2);s.connect(b).connect(g).connect(out);s.start(t0,r());s.stop(t0+.25);if(quoi==='auto')marteau(S.x,S.z)}
+  // un pas : talon sourd puis frottement de la semelle ; plus de gravier hors de la route
+  function pas(f,terre){if(!preparer()||!snd.on)return;const out=voie({v:1,p:0},.3*f),t0=c.currentTime;for(const[t1,fr,q,a,d]of terre?[[0,320,.8,.8,.07],[.03,2600,.6,.5,.12]]:[[0,210,1,1,.055],[.02,1500,.8,.22,.06]]){const s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();s.buffer=bruit;b.type='bandpass';b.frequency.value=fr*(.88+r()*.24);b.Q.value=q;g.gain.setValueAtTime(.0001,t0+t1);g.gain.linearRampToValueAtTime(a,t0+t1+.006);g.gain.exponentialRampToValueAtTime(.0001,t0+t1+d);s.connect(b).connect(g).connect(out);s.start(t0+t1,r());s.stop(t0+t1+d+.02)}}
   const lieu=(a,b)=>{const A=r()*6.283,d=a+r()*(b-a);return[S.x+Math.cos(A)*d,S.z+Math.sin(A)*d]};
   function update(dt){t+=dt;if(!preparer())return;const n=c.currentTime,on=snd.on&&S.mode==='ride';sortie.gain.setTargetAtTime(on?volume:0,n,.25);moteur.update(dt,on);if(!on)return;
     // les voitures les plus proches (le moteur du joueur est dans moteur.js)
@@ -44,4 +46,4 @@ export function initSons({snd,S,ext,traffic,stalls,heure,nuit}){
       else if(k==='chien'){prochain[k]=nuit()>.5?18+r()*30:70+r()*80;chien(...lieu(35,120))}
       else if(k==='marteau'){prochain[k]=14+r()*30;if(jour>.6)marteau(...lieu(25,90))}
       else{prochain[k]=2.5+r()*6;if(jour>.35&&!(S.ville=occAt(S.x,S.z)&1))oiseau(...lieu(8,40))}}}
-  return{update,klaxon,sonnette,choc,get moteur(){return moteur}}}
+  return{update,pas,klaxon,sonnette,choc,get moteur(){return moteur}}}

@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import {W,ground,clamp,lerp,inPoly} from './util.js';
 import {nearRoad,buildings,mats} from './city.js';
 import {obstacles,libreMur} from './life.js';
+import {marcheur,gareur} from './pied.js';
 import {veloExt,motoExt,motoPoste,autoPoste,auto,MODELES} from './vehicules.js';
 // top : vitesse max (m/s) ; acc : reprise ; emp : empattement ; braq : angle de braquage ; lat : adherence ; hors : perte hors route
 export const VEH={
+  pied:{nom:'À pied',type:'pied',top:1.9,sprint:5.6,R:.3,cam:[3.3,2.05]},
   velo:{nom:'Vélo',type:'velo',top:9.5,sprint:15,R:.42},
   moto:{nom:'Moto 125',type:'moto',top:22,acc:6.2,emp:1.28,braq:.5,lat:6.8,frein:10.5,hors:.6,R:.48,cam:[3.9,1.75]},
   // voitures. top : allure de ville ; sprint : ligne droite ou touche Maj ; dir : vivacite du volant ; vir : vitesse tenue en virage serre ;
@@ -20,17 +22,18 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   const inst=(g,col)=>{const m=new THREE.InstancedMesh(g,mats.solid,1);m.setColorAt(0,new THREE.Color(col));m.setMatrixAt(0,new THREE.Matrix4());m.castShadow=m.receiveShadow=true;m.frustumCulled=false;const o=new THREE.Group();o.add(m);return o};
   const faits={};let rec=0;try{rec=+localStorage.getItem('mv_cabre')||0}catch{}
   // en voiture, on se voit de l'exterieur par defaut (bien plus facile a guider) ; le choix du joueur est garde
-  const vueDe=t=>{try{const r=localStorage.getItem(t==='auto'?'mv_vue_auto':'mv_vue');return r===null?t==='auto':r==='1'}catch{return t==='auto'}};let ext=vueDe('velo');
+  const cleVue=t=>t==='auto'?'mv_vue_auto':t==='pied'?'mv_vue_pied':'mv_vue',vueDe=t=>{try{const r=localStorage.getItem(cleVue(t));return r===null?t==='auto'||t==='pied':r==='1'}catch{return t!=='velo'&&t!=='moto'}};let ext=vueDe('velo');
   Object.assign(S,{veh:'velo',wh:0,whv:0,whd:0,chute:0,chocs:0,gaz:0,frn:0,glisse:0,passe:0,rap:0,regime:0,camA:null,elan:0});
   // vue du conducteur et vue de l'exterieur, fabriquees au premier usage
-  function modele(v){if(faits[v])return faits[v];const V=VEH[v];let p,e;if(v==='velo'){p=makeBike();e=veloExt(mats.solid)}else if(v==='moto'){p=motoPoste(mats.solid);e=motoExt(mats.solid)}else{p=autoPoste(mats.solid,v,V.teinte);e=inst(auto(v),V.teinte)}
+  function modele(v){if(faits[v])return faits[v];const V=VEH[v];let p,e;if(v==='pied'){p=new THREE.Group();e=marcheur(mats.solid)}else if(v==='velo'){p=makeBike();e=veloExt(mats.solid)}else if(v==='moto'){p=motoPoste(mats.solid);e=motoExt(mats.solid)}else{p=autoPoste(mats.solid,v,V.teinte);e=inst(auto(v),V.teinte)}
     if(V.type!=='velo')p.traverse(o=>{if(o.isMesh)o.receiveShadow=true});p.visible=e.visible=false;scene.add(p,e);return faits[v]={p,e}}
   let m=modele('velo');
-  function changer(v){if(!VEH[v])return;m.p.visible=m.e.visible=false;S.veh=v;S.v=S.st=S.wh=S.whv=S.roll=S.elan=0;ext=vueDe(VEH[v].type);S.camA=null;m=modele(v);document.body.dataset.veh=VEH[v].type}
-  function vue(){ext=!ext;S.camA=null;try{localStorage.setItem(VEH[S.veh].type==='auto'?'mv_vue_auto':'mv_vue',+ext)}catch{}}
+  const gar=gareur({scene,mat:mats.solid,auto:v=>inst(auto(v),VEH[v].teinte),VEH});
+  function changer(v){if(!VEH[v])return;if(v!=='pied')gar.retirer();S.saut=S.vy=0;m.p.visible=m.e.visible=false;S.veh=v;S.v=S.st=S.wh=S.whv=S.roll=S.elan=0;ext=vueDe(VEH[v].type);S.camA=null;m=modele(v);document.body.dataset.veh=VEH[v].type}
+  function vue(){ext=!ext;S.camA=null;try{localStorage.setItem(cleVue(VEH[S.veh].type),+ext)}catch{}}
   const cacher=()=>{m.p.visible=m.e.visible=false};
   // ----- chocs
-  let dernierChoc=-9;const choc=(f,quoi)=>{if(f<1.6||S.t-dernierChoc<.7)return;dernierChoc=S.t;S.chocs++;if(son)son.choc(Math.min(1,f/9),quoi)};
+  let dernierChoc=-9;const choc=(f,quoi)=>{if(S.veh==='pied'||f<1.6||S.t-dernierChoc<.7)return;dernierChoc=S.t;S.chocs++;if(son)son.choc(Math.min(1,f/9),quoi)};
   // repousse un rond (centre a « av » metres devant le vehicule) hors des murs et des objets
   function collide(av,R){let hit=0,force=0;const fx=Math.sin(S.a),fz=Math.cos(S.a);
     const pousser=(nx,nz,d,mur)=>{S.x+=nx*d;S.z+=nz*d;const f=-(fx*nx+fz*nz)*Math.sign(S.v||1);hit=Math.max(hit,f);force=Math.max(force,f*Math.abs(S.v));if(av){const l=nx*fz-nz*fx;S.a+=clamp(l*d/Math.abs(av)*Math.sign(av)*.7,-.05,.05)}else if(mur){const tx=-nz,tz=nx,s=Math.sign(tx*fx+tz*fz)||1,ta=Math.atan2(tx*s,tz*s);S.a+=Math.atan2(Math.sin(ta-S.a),Math.cos(ta-S.a))*.09}};
@@ -63,8 +66,29 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     if(lache&&av>2.5&&e!==null&&Math.abs(e)<.5)w+=e*V.aide*Math.min(1,av/6);
     if(av>1.5&&S.v>0){const f=V.av+1.4+av*.3,s=Math.sin(S.a),c=Math.cos(S.a),X=S.x+s*f,Z=S.z+c*f,b=V.R+.3,g=!libreMur(X+c*b,Z-s*b,.15),d=!libreMur(X-c*b,Z+s*b,.15);if(g&&!d&&sr>-.12)w-=.75;else if(d&&!g&&sr<.12)w+=.75}
     return w}
+  // ----- descendre, laisser son vehicule la, et le reprendre
+  function descendre(){if(S.veh==='pied'||S.mode!=='ride')return false;if(Math.abs(S.v)>1.4){toast('Arrête-toi d’abord','Freine, puis descends.');return false}
+    const v=S.veh,V=VEH[v],x=S.x,z=S.z,a=S.a,y=S.y,rx=-S.pitch,rz=-S.roll,L=(V.type==='auto'?.86:.3)+.55;let q=null;for(const[l,f]of[[L,0],[-L,0],[L,-.9],[-L,-.9],[0,-(V.av||.6)-1.6],[0,(V.av||.6)+1.6]]){const X=x+Math.cos(a)*l+Math.sin(a)*f,Z=z-Math.sin(a)*l+Math.cos(a)*f;if(libreMur(X,Z,.32)&&ground(X,Z)>.3){q=[X,Z];break}}
+    if(!q){toast('Pas la place de descendre ici','Avance un peu.');return false}changer('pied');[S.x,S.z]=q;S.a=a;S.camA=a;gar.poser(v,x,y,z,a,rx,rz);return true}
+  const pres=()=>S.veh==='pied'&&gar.distance(S.x,S.z)<1.5;
+  function monter(){if(!pres())return false;const g=gar.g;S.x=g.x;S.z=g.z;const a=g.a;changer(g.v);S.a=a;S.camA=a;S.pitch=0;return true}
+  // voyage par la carte : le vehicule laisse suit le joueur, gare juste a cote
+  function suivre(){const g=gar.g;if(!g||S.veh!=='pied'||gar.distance(S.x,S.z)<60)return;for(const[l,f]of[[2.4,0],[-2.4,0],[0,-4],[0,4.5],[3.4,-3]]){const X=S.x+Math.cos(S.a)*l+Math.sin(S.a)*f,Z=S.z-Math.sin(S.a)*l+Math.cos(S.a)*f;if(libreMur(X,Z,1)&&ground(X,Z)>.5){const h=ground(X,Z)+.1;gar.poser(g.v,X,h,Z,S.a);return}}gar.poser(g.v,S.x-Math.sin(S.a)*4,ground(S.x-Math.sin(S.a)*4,S.z-Math.cos(S.a)*4)+.1,S.z-Math.cos(S.a)*4,S.a)}
+  // ----- marcher et courir : on va la ou on pousse, par rapport a ce qu'on regarde
+  function marche(dt){const V=VEH.pied;let ix=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0),iy=((keys.ArrowUp||keys.KeyW)?1:0)-((keys.ArrowDown||keys.KeyS)?1:0),but=V.top;const joy=entree.joy,cours=keys.ShiftLeft||keys.ShiftRight;
+    if(S.camA===null||S.camA===undefined)S.camA=S.a;S.camA+=S.lx;S.lx=0;
+    let l=Math.hypot(ix,iy);if(joy){ix=joy.dx;iy=-joy.dy;l=Math.hypot(ix,iy);if(l<.18)l=0;/* pouce a moitie : marcher ; pouce a fond : courir */but=l<.7?lerp(.9,V.top,(l-.18)/.52):lerp(V.top,V.sprint,(l-.7)/.3)}else{if(!ext&&ix){S.camA-=ix*2.1*dt;ix=0;l=Math.abs(iy)}if(cours)but=V.sprint}
+    let err=0;if(l>0){const th=S.camA-Math.atan2(ix,iy);if(ext){err=tour(th-S.a);S.a+=clamp(err,-11*dt,11*dt)*Math.min(1,.35+Math.abs(err));/* la camera se remet doucement derriere */S.camA+=tour(S.a-S.camA)*Math.abs(Math.sin(S.a-S.camA))*Math.min(1,dt*1.15)}else S.a=S.camA}else but=0;if(!ext)S.a=S.camA;
+    const nr=S.road=nearRoad(S.x,S.z,14,4);S.off=!nr||nr.d>nr.s.w/2+1.6;const dir=!ext&&l>0?S.camA-Math.atan2(ix,iy):S.a,fx=Math.sin(dir),fz=Math.cos(dir),sl=ground(S.x+fx*.5,S.z+fz*.5)-ground(S.x-fx*.5,S.z-fz*.5);but*=clamp(1-Math.max(0,sl)*.7,.45,1)*(ext?Math.max(.25,Math.cos(err)):1);S.v+=clamp(but-S.v,-14*dt,(S.v<2?9:5)*dt);if(S.v<.02&&!l)S.v=0;
+    if((keys.Space||entree.frein)&&!S.saut&&!S.sautB){S.vy=3.7;S.saut=.001;S.sautB=1}if(!keys.Space&&!entree.frein)S.sautB=0;if(S.saut>0){S.vy-=11.5*dt;S.saut+=S.vy*dt;if(S.saut<=0){S.saut=S.vy=0;if(son&&son.pas)son.pas(1,S.off)}}
+    const ox=S.x,oz=S.z,oa=S.a;S.x+=fx*S.v*dt;S.z+=fz*S.v*dt;gar.pousser(S,V.R);const v0=S.v;circulation(dt,V.R);collide(0,V.R);S.a=oa;/* le long d'un mur, on glisse sans s'arreter net */const fait=Math.hypot(S.x-ox,S.z-oz)/dt;S.v=Math.min(v0,Math.max(fait,v0*.25));bords(ox,oz,dt,V);
+    S.coince=0;S.st=S.roll=S.pitch=S.gaz=S.frn=S.glisse=0;const av=Math.min(S.v,fait);S.dist+=av*dt;const c=clamp((av-2.1)/2.4,0,1);S.course=lerp(S.course||0,c,1-Math.exp(-dt*9));const p0=S.ped;if(!S.saut)S.ped+=Math.PI*av/lerp(.86,1.85,S.course)*dt;if(son&&son.pas&&Math.floor(p0/Math.PI+.5)!==Math.floor(S.ped/Math.PI+.5))son.pas(.35+S.course*.5,S.off);
+    const h=nr?clamp(.18-Math.max(0,nr.d-nr.s.w/2)*.075,.085,.18):.085,gy=ground(S.x,S.z)+h;S.y=Math.abs(S.y-gy)>3?gy:lerp(S.y,gy,1-Math.exp(-dt*16))}
+  // limites du jeu : bord de la zone et bord de mer
+  function bords(ox,oz,dt,V){const B=26,av=Math.abs(S.v);if(S.x<W.x0+B||S.x>W.x1-B||S.z<W.z0+B||S.z>W.z1-B){S.x=clamp(S.x,W.x0+B,W.x1-B);S.z=clamp(S.z,W.z0+B,W.z1-B);S.v*=.8;toast('Fin de la zone','Le reste de Ngazidja viendra plus tard. Fais demi-tour.')}
+    if(ground(S.x,S.z)<.25){const e=1.2,gx=ground(ox+e,oz)-ground(ox-e,oz),gz=ground(ox,oz+e)-ground(ox,oz-e),l=Math.hypot(gx,gz)||1;S.x=ox+gx/l*.05;S.z=oz+gz/l*.05;S.v*=1-Math.min(1,dt*6);if(av>1)toast('C’est la mer !',{pied:'On ne nage pas encore dans le jeu.',velo:'Le vélo ne flotte pas.',moto:'La moto ne flotte pas.',auto:'La voiture ne flotte pas.'}[V.type])}}
   // ----- un pas de conduite
-  function ride(dt){const V=VEH[S.veh],velo=V.type==='velo',voit=V.type==='auto';
+  function ride(dt){if(S.veh==='pied')return marche(dt);const V=VEH[S.veh],velo=V.type==='velo',voit=V.type==='auto';
     let up=(keys.ArrowUp||keys.KeyW)?1:0,dn=(keys.ArrowDown||keys.KeyS)?1:0,sr=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0);const joy=entree.joy;
     if(joy){up=clamp(-joy.dy*1.3+.15,0,1);dn=joy.dy>.55?1:0;sr=Math.sign(joy.dx)*(Math.max(0,Math.abs(joy.dx)-.12)/.88)**(voit?1.5:1)}
     const br=keys.Space||entree.frein,fast=keys.ShiftLeft||keys.ShiftRight,av0=Math.abs(S.v);S.st+=(sr-S.st)*(1-Math.exp(-dt*(voit?(sr?(sr*S.st<0?10:V.dir*lerp(1,.6,Math.min(1,av0/V.sprint))):9):sr?(velo?4.5:3.6):8)));
@@ -84,9 +108,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
       const av=Math.abs(S.v);yaw=-S.st*Math.sign(S.v||1)*Math.min(av*Math.tan(V.braq)/V.emp,V.lat/Math.max(av,1),voit?1.35:9);if(voit&&up)yaw+=guider(V,sr,av,dt);if(V.type==='moto'&&sr&&av<.6)yaw=-S.st*.7;
       /* pour le son : pedales, et pneus qui crient en virage serre ou au gros freinage */S.gaz=S.v<-.2?dn:up;S.frn=br||(dn&&S.v>.25)?1:0;S.glisse=S.off?0:Math.max(clamp((Math.abs(yaw)*av/V.lat-.82)*5,0,1)*clamp((av-8)/5,0,1),br&&av>7?.7:0)}
     const oa=S.a;S.a+=yaw*dt;const av=Math.abs(S.v),ox=S.x,oz=S.z;S.x+=Math.sin(S.a)*S.v*dt;S.z+=Math.cos(S.a)*S.v*dt;circulation(dt,V.R);if(V.av){const mx=S.x,mz=S.z;collide(V.av,V.R);collide(-V.av,V.R);/* coincee entre deux murs : rester en place au lieu de trembler */if(S.coince<4&&Math.hypot(S.x-mx,S.z-mz)>.1+av*dt){S.x=ox;S.z=oz;S.a=oa;S.v*=.6}}else collide(0,V.R);
-    const B=26;if(S.x<W.x0+B||S.x>W.x1-B||S.z<W.z0+B||S.z>W.z1-B){S.x=clamp(S.x,W.x0+B,W.x1-B);S.z=clamp(S.z,W.z0+B,W.z1-B);S.v*=.8;toast('Fin de la zone','Le reste de Ngazidja viendra plus tard. Fais demi-tour.')}
-    // bord de mer : on longe le rivage au lieu de rebondir
-    if(ground(S.x,S.z)<.25){const e=1.2,gx=ground(ox+e,oz)-ground(ox-e,oz),gz=ground(ox,oz+e)-ground(ox,oz-e),l=Math.hypot(gx,gz)||1;S.x=ox+gx/l*.05;S.z=oz+gz/l*.05;S.v*=1-Math.min(1,dt*6);if(av>1)toast('C’est la mer !',velo?'Le vélo ne flotte pas.':V.type==='moto'?'La moto ne flotte pas.':'La voiture ne flotte pas.')}
+    bords(ox,oz,dt,V);
     {const bouge=Math.hypot(S.x-ox,S.z-oz)/dt;S.coince=(up||dn)&&bouge<.5?(S.coince||0)+dt:0}S.dist+=av*dt;S.wheel+=S.v*dt/(velo?.335:.3);if(up&&velo)S.ped+=dt*(3+av*.55);
     const g0=ground(S.x+fx*wb,S.z+fz*wb),g1=ground(S.x-fx*wb,S.z-fz*wb),h=S.off?.05:clamp(.17-Math.max(0,nr.d-nr.s.w/2)*.075,.05,.17),gy=(g0+g1)/2+h;S.y=Math.abs(S.y-gy)>3?gy:lerp(S.y,gy,1-Math.exp(-dt*14));
     S.pitch=lerp(S.pitch,Math.atan2(g0-g1,wb*2)+(velo?0:clamp((av-av0)/dt*(voit?V.roulis*.6:.004),-.05,.045)*Math.sign(S.v||1)),1-Math.exp(-dt*7));
@@ -96,19 +118,21 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   // ----- poser le vehicule et la camera
   const E1=new THREE.Euler(0,0,0,'YXZ'),v3=new THREE.Vector3(),v4=new THREE.Vector3(),M4=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0);
   function poser(){const V=VEH[S.veh],o=ext?m.e:m.p,u=o.userData,s=Math.sin(S.a),c=Math.cos(S.a);m.p.visible=!ext;m.e.visible=ext;let y=S.y,av=0;if(S.wh>0){y+=.52*Math.sin(S.wh);av=-.52*(1-Math.cos(S.wh))}
+    if(V.type==='pied'){if(ext){o.position.set(S.x,S.y+(S.saut||0)-.01,S.z);o.rotation.set(0,S.a,0);u.pose(S.ped,Math.min(S.v,9),S.course||0,S.saut||0,S.t)}return}
     o.position.set(S.x+s*av,y-(ext?.02:0),S.z+c*av);const t=V.type;o.rotation.set(-S.pitch-S.wh,S.a,S.roll*(t==='velo'?.8:t==='moto'?1:-1),'YXZ');
     if(t==='velo'&&!ext){u.bar.rotation.y=-S.st*.38;u.w.children[0].rotation.set(0,Math.PI/2,0);u.w.rotation.x=S.wheel}
     else if(ext&&t!=='auto'){u.bar.rotation.y=-S.st*(t==='velo'?.42:.3);u.wf.rotation.x=u.wr.rotation.x=S.wheel;if(u.pied)u.pied(S.ped)}
     else if(t==='moto'){u.bar.rotation.y=-S.st*.22;u.w.children[0].rotation.set(0,0,0);u.w.rotation.x=S.wheel;u.aig.rotation.set(-.95,0,0);u.aig.rotateY(2.2-Math.abs(S.v)/V.top*4.4)}
     else if(t==='auto'&&!ext){u.volant.rotation.z=S.st*1.5;u.aig.rotation.set(-.35,0,2.1-Math.abs(S.v)/V.top*4.2)}}
   function camera(p,q,dedans){const V=VEH[S.veh],s=Math.sin(S.a),c=Math.cos(S.a),av=Math.abs(S.v);
-    if(ext&&!dedans){const[D,H]=V.cam||[3.5,1.7];if(S.camA===null||S.camA===undefined)S.camA=S.a;S.camA+=Math.atan2(Math.sin(S.a-S.camA),Math.cos(S.a-S.camA))*.09;const a=S.camA+S.lx,hx=S.x,hz=S.z,hy=S.y+(V.type==='auto'?1.1:1.25);let d=D*(1+av*.012);const dy=H-1.2-S.ly*D*.8;
+    if(ext&&!dedans){const[D,H]=V.cam||[3.5,1.7];if(S.camA===null||S.camA===undefined)S.camA=S.a;if(V.type!=='pied')S.camA+=Math.atan2(Math.sin(S.a-S.camA),Math.cos(S.a-S.camA))*.09;const a=S.camA+S.lx,hx=S.x,hz=S.z,hy=S.y+(V.type==='auto'?1.1:V.type==='pied'?1.32+(S.saut||0)*.6:1.25);let d=D*(1+av*.012);const dy=H-1.2-S.ly*D*.8;
       for(let t=.6;t<=d;t+=.35){const X=hx-Math.sin(a)*t,Z=hz-Math.cos(a)*t;let ds=false;for(const b of buildings.near(X,Z,1))if(inPoly(b,X,Z)){ds=true;break}if(ds){d=Math.max(.9,t-.5);break}}
       S.camD=S.camD===undefined?d:d<S.camD?d:lerp(S.camD,d,.06);d=S.camD;const colle=clamp(1-d/D,0,1);p.set(hx-Math.sin(a)*d,hy+dy*d/D+.25+colle*D*.75,hz-Math.cos(a)*d);/* mur derriere : on passe au-dessus */const g=ground(p.x,p.z)+.45;if(p.y<g)p.y=g;v3.set(hx+Math.sin(a)*1.5,hy-.05,hz+Math.cos(a)*1.5);M4.lookAt(p,v3,UP);q.setFromRotationMatrix(M4);return}
     if(V.type==='auto'){const e=(m.p.userData.oeil)||[.36,1.2,.1];const sec=S.off?Math.sin(S.dist*4)*.008*Math.min(1,av/5):0;p.set(S.x+c*e[0]+s*e[2],S.y+e[1]+sec-e[0]*Math.sin(S.roll),S.z-s*e[0]+c*e[2]);E1.set(S.pitch*.9-.07+S.ly*.8,S.a+Math.PI+S.lx,S.roll*.8);q.setFromEuler(E1);return}
+    if(V.type==='pied'){const m=Math.min(1,av/1.5),a=dedans?S.a:S.camA??S.a,b=Math.abs(Math.sin(S.ped))*lerp(.022,.05,S.course||0)*m;p.set(S.x,S.y+1.62+(S.saut||0)+b,S.z);E1.set(-.06+S.ly,a+Math.PI+S.lx,Math.sin(S.ped)*.004*m);q.setFromEuler(E1);return}
     const vb=V.type==='velo'?Math.sin(S.ped*2)*.008*clamp(S.v/5,0,1):Math.sin(S.t*70)*.0008,rough=S.off?Math.sin(S.dist*7)*.006:0;let ey=1.63+(V.type==='moto'?-.08:0)+vb+rough,ez=-.12;
     if(S.wh>0){const a=S.wh,y0=ey,z0=ez+.52;ey=y0*Math.cos(a)+z0*Math.sin(a);ez=z0*Math.cos(a)-y0*Math.sin(a)-.52}
     p.set(S.x+s*ez,S.y+ey,S.z+c*ez);const l=V.type==='moto'?S.roll*.18:0;p.x-=c*l;p.z+=s*l;
     E1.set(S.pitch*.8-(V.type==='moto'?.13:.17)+S.ly+S.wh*.55,S.a+Math.PI+S.lx,-S.roll*(V.type==='moto'?.62:.75)+(V.type==='velo'?Math.sin(S.ped)*.004:0));q.setFromEuler(E1)}
   document.body.dataset.veh='velo';
-  return{ride,poser,camera,changer,cacher,vue,modele,get ext(){return ext},set ext(v){if(v!==ext)vue()},meshes:()=>[m.p,m.e],mouille(f){FXmouille=f},get record(){return rec}}}
+  return{descendre,monter,pres,suivre,gar,ride,poser,camera,changer,cacher,vue,modele,get ext(){return ext},set ext(v){if(v!==ext)vue()},meshes:()=>[m.p,m.e],mouille(f){FXmouille=f},get record(){return rec}}}

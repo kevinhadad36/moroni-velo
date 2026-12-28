@@ -160,7 +160,7 @@ export class Traffic{
     for(const c of this.cars){if(!c.R||Math.hypot(c.x-x,c.z-z)>260&&c.x<1e5){if(c.R||first||this.r()<.03)this.spawn(c,x,z,240,first)}
       if(!c.R){c.x=1e6;c.z=1e6;continue}
       let lim=c.top*(c.R.c===0?1.25:.8);at(c.R,c.s,o);const fx=o.dx*c.dir,fz=o.dz*c.dir;const see=(X,Z,k,lg=1.7)=>{const ex=X-c.x,ez=Z-c.z,f=ex*fx+ez*fz,l=Math.abs(ex*fz-ez*fx);if(f>0&&f<k&&l<lg)lim=Math.min(lim,Math.max(0,(f-c.hz-2.1)*1.1))};
-      if(c.x<1e5){const l0=lim;see(bike.x,bike.z,14);
+      if(c.x<1e5){const l0=lim;see(bike.x,bike.z,14);if(this.gare)see(this.gare.x,this.gare.z,14);
         // bloquee par le joueur : apres 2 s, la voiture se decale et passe
         c.att=lim<l0&&c.v<.6?(c.att||0)+dt:Math.max(0,(c.att||0)-dt*.35);c.ev=(c.ev||0)+clamp((c.att>2?2.3:0)-(c.ev||0),-dt*.9,dt*1.1);if(c.ev>.6&&lim<1)lim=1;for(const d of this.cars)if(d!==c&&d.R&&Math.abs(d.x-c.x)<14&&Math.abs(d.z-c.z)<14&&(Math.cos(d.a-c.a)>.2||d.i<c.i&&Math.cos(d.a-c.a)>-.7))see(d.x,d.z,12);
         for(const p of this.ppl)if(p.R&&(p.tr||Math.abs(p.lat)<p.R.w/2-.35)&&Math.abs(p.x-c.x)<13&&Math.abs(p.z-c.z)<13)see(p.x,p.z,12,p.tr?2.1:1.15)}
