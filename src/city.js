@@ -2,7 +2,7 @@ import {POSE_GLSL,uPose} from './corps.js';
 import * as THREE from 'three';
 import {decouper} from './quai.js';
 import {MORONI} from './regions.js';
-import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,inPoly,Hash,lerp} from './util.js';
+import {W,ground,rng,pick,clamp,kindAt,occAt,occPoly,occDisc,inPoly,Hash,lerp} from './util.js';
 import {HABITS_FN,HABITS_MAIN,bruitTissu} from './habits.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
 import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
@@ -37,6 +37,7 @@ else{
   float bays=max(1.,floor(vU.z/3.5+.5));float bx=vU.x/vU.z*bays,fy=vU.y/3.;q=vec2(bx,fy);
   float b=floor(bx),f=floor(fy),h=h1(vec3(b+1.,f+3.,sd+5.));
   if(st>6.5&&st<7.5){L=16.;}
+  else if(st>7.5){L=(st<8.5&&f==0.&&b==floor(h1(vec3(sd,2.,9.))*bays))?3.:13.;if(L==13.)q=vU.xy/2.2;}
   else if(vU.y<0.){L=12.;q=vU.xy/2.2;}
   else if(f>=lv||vU.z<1.7){L=(mod(sd,5.)<1.&&f>=lv)?14.:0.;}
   else if(st<.5){ if(f<.5)L=h<.24?3.:h<.42?0.:h<.66?1.:h<.84?2.:4.; else L=h<.16?5.:h<.3?0.:h<.56?1.:h<.76?2.:4.; }
@@ -49,6 +50,8 @@ else{
   if(L==14.)q=vU.xy/3.;
 }
 vec4 tx=textureGrad(uArr,vec3(q,L),dFdx(vU.xy)/3.2,dFdy(vU.xy)/3.2);
+if(tx.a<.5&&st<7.){float lu=dot(tx.rgb,vec3(.3,.59,.11)),hc=h1(vec3(sd,4.,1.)),fx=fract(q.x);vec3 pe=hc<.3?vec3(.80,.79,.75):hc<.5?vec3(.42,.27,.17):hc<.68?vec3(.17,.40,.30):hc<.84?vec3(.22,.38,.50):vec3(.46,.47,.47);
+  float mp=smoothstep(.4,.05,tx.a);if(L==1.&&(fx<.335||fx>.665))tx.rgb=mix(tx.rgb,min(pe*lu*4.2,vec3(.9)),mp);else if((L==3.||L==7.)&&hc>.45)tx.rgb=mix(tx.rgb,min(pe*lu*(L==3.?9.:4.6),vec3(.9)),mp);}
 diffuseColor.rgb=mix(tx.rgb,tx.rgb*vColor,tx.a);
 float wn=texture2D(uN,vec2((vWP.x+vWP.z)*.35,vWP.y*.045)).r,big=texture2D(uN,(vWP.xz+vWP.y)*.011).g,rn=texture2D(uN,vWP.xz*.23).g;
 if(st<9.5){
@@ -62,11 +65,16 @@ if(st<9.5){
   if(st>4.5&&st<5.5&&tx.a>.5&&L!=12.){float age=h1(vec3(sd,3.,7.)),pl=texture2D(uN,vec2((vWP.x+vWP.z)*.11+sd*.13,vWP.y*.13)).g*.6+texture2D(uN,vec2((vWP.x-vWP.z)*.42,vWP.y*.42)).r*.4;
     float pe=smoothstep(.02,.07,pl-mix(.66,.3,age*age)-vU.y*.012);float gr=pe>0.?texture2D(uN,vec2((vWP.x+vWP.z)*.8,vWP.y*.8)).r:0.;
     vec3 co=mix(vec3(.13,.12,.11),vec3(.42,.38,.33),smoothstep(.3,.75,gr));co=mix(co,vec3(.17,.23,.08),smoothstep(.5,.72,big*.6+wn*.5)*.55);diffuseColor.rgb=mix(diffuseColor.rgb,co*(.8+.3*big),pe);bh=mix(bh,gr*.05,pe);}
+  // moisissure noire qui coule du haut des murs, comme sur les vraies facades
+  if(st<7.&&vU.y>0.&&lv>0.){float hb=lv*3.+.3-vU.y,cn=texture2D(uN,vec2((vWP.x+vWP.z)*.9,vWP.y*.03+sd*.07)).r;float no=smoothstep(.46,.72,cn+.22*smoothstep(1.2,0.,hb)-.1)*smoothstep(2.6,.1,hb)*(.35+.65*h1(vec3(sd,8.,2.)));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.24,.24,.23),no*.8*uFxBruit*step(.5,tx.a));}
+  // tole ondulee : chaque plaque a son age, neuve et grise ou rouillee
+  if(st>7.5&&L==13.){float pq=floor(vU.x/.86),h=h1(vec3(pq,sd,4.)),x=fract(vU.x/.86);vec3 g=mix(vec3(.30,.33,.35),vec3(.50,.53,.54),h1(vec3(pq,sd,7.)));float ta=texture2D(uN,vec2(vU.x*.3+sd*.1,vU.y*.17)).r;float ru=smoothstep(.62,.8,ta+.34*step(.72,h)+.16*smoothstep(.5,0.,vU.y));
+    diffuseColor.rgb=g*(.55+.6*tx.r)*mix(vec3(1.),vec3(.62,.30,.15),ru*uFxBruit)*(1.-.45*(smoothstep(.035,.0,x)+smoothstep(.97,1.,x)));bh=sin(vU.x*57.)*.007;bs=1.;fR=mix(.42,.9,ru);fM=mix(.45,.05,ru);}
   // AO : pied des murs et ruelles serrees plus sombres
   float ao=aoAt(vWP.xz);diffuseColor.rgb*=mix(1.,1.-.42*ao*(1.-smoothstep(0.,7.,vU.y)),uFxAO);
 }else if(st>11.5){fR=.9;}else{
   vec4 o=orthoAt(vWP.xz);float lu=dot(tx.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,o.rgb*(.62+.75*lu),o.a*.9);
-  if(st>10.5){float ru=smoothstep(.5,.78,rn+big*.3);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.85,.55,.38),ru*.55*uFxBruit);fR=mix(.38,.88,ru);fM=mix(.55,.1,ru);bh=sin(vU.x*41.)*.006;bs=1.;}
+  if(st>10.5){vec2 pq=floor(vec2(vU.x/.86,vU.y/2.3));float hp=h1(vec3(pq,floor(vColor.r*91.))),yb=fract(vU.y/2.3);float ru=smoothstep(.5,.78,rn+big*.3+.45*step(.74,hp));diffuseColor.rgb*=(.8+.4*h1(vec3(pq.yx,3.)))*(1.-.35*smoothstep(.04,0.,yb))*(1.-.25*smoothstep(.05,0.,fract(vU.x/.86)));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.85,.55,.38),ru*.55*uFxBruit);fR=mix(.38,.88,ru);fM=mix(.55,.1,ru);bh=sin(vU.x*41.)*.006;bs=1.;}
   else{fR=.95;bh=texture2D(uN,vWP.xz*.7).r*.01;bs=1.;}
 }
 fR=mix(fR,.18,uMouille*step(9.5,st));`).replace('#include <color_fragment>','');
@@ -135,7 +143,7 @@ function objets(STD,gens){const m0=STD?new THREE.MeshStandardMaterial({vertexCol
 if(k>-6.5&&k<-5.5){ // tissu a motifs : bandes, rosaces, points, dans la couleur du vetement
   vec2 q=vec2(atan(vL0.x,vL0.z)*1.59,vL0.y*5.5);vec2 g=fract(q)-.5;float r=length(g),a=atan(g.y,g.x);float mo=smoothstep(.05,.0,abs(r-.27-.07*cos(a*6.)))+smoothstep(.11,.07,r);float bd=smoothstep(.42,.46,abs(fract(vL0.y*1.4)-.5));
   vec3 cl=vColor;float lu=dot(cl,vec3(.33));vec3 op=mix(vec3(.93,.88,.74),cl.gbr*.5,step(.45,lu));diffuseColor.rgb*=mix(cl,op,clamp(mo*.8+bd,0.,1.));}
-else{diffuseColor.rgb*=vColor;if(k<-3.5&&k>-4.5){fR=.28;fM=.12;diffuseColor.rgb*=mix(vec3(.72,.66,.58),vec3(1.),smoothstep(.25,.75,vL0.y+hash2(floor(vL0.zy*9.))*.12));}else if(k<-4.5&&k>-5.5){fR=.06;fM=.2;}else if(k<-2.5&&k>-3.5){fR=.3;fM=.85;}}`)
+else{diffuseColor.rgb*=vColor;if(k<-3.5&&k>-4.5){fR=.28;fM=.12;float po=smoothstep(.78,.22,vL0.y+hash2(floor(vL0.zy*9.))*.08);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.28,.2),po*.5);fR=mix(fR,.8,po);}else if(k<-4.5&&k>-5.5){fR=.06;fM=.2;}else if(k<-2.5&&k>-3.5){fR=.3;fM=.85;}}`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,mix(fR,fR*.45,uMouille),uFxMat);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=fM*uFxMat;');
     if(gens)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=bumpN(-vViewPosition,normal,hH,uFxRelief);');
     commun(s,null,{emis:'if(k<-6.5)totalEmissiveRadiance+=(k<-8.5?vec3(7.,6.,4.4):k<-7.5?vec3(3.2,.16,.08):vec3(8.,5.2,2.6))*uNuit;'})};
@@ -153,6 +161,25 @@ const poiHash=new Hash(40);export const signs=[];
 export function nearRoad(x,z,r=40,maxC=2){let best=null,bd=r;for(const s of roadHash.near(x,z,r)){if(s.c>maxC)continue;const t=clamp(((x-s.ax)*s.dx+(z-s.az)*s.dz)/s.l2,0,1),px=s.ax+s.dx*t,pz=s.az+s.dz*t,d=Math.hypot(px-x,pz-z);if(d<bd){bd=d;best={x:px,z:pz,d,s}}}return best}
 export const landmarks=[];
 export const villes=[];
+// clotures le long des rues, posees quand toute la ville est debout : plaques de tole inegales ou murs de parpaings,
+// seulement devant une maison, avec des passages. Les passants gardent leur trottoir (2,3 m) et les voitures garees aussi.
+export const clotures=[];
+function panneau(B,x0,z0,x1,z1,nx,nz,tole,i,seed){const P=Math.hypot(x1-x0,z1-z0),g0=ground(x0,z0),g1=ground(x1,z1),b=Math.min(g0,g1)-.25,h=tole?1.75+((seed*13+i*29)%17)/17*.42:1.75,co=tole?[255,255,255]:[172,168,160],s=tole?9:6,u=i*(tole?.86:1.72)+.001,v=u+(tole?.858:1.718),sd=tole?seed:5*(seed%50);
+  for(const k of[1,-1]){const N=[nx*k,0,nz*k],e=k*(tole?.02:.09),X0=x0+nx*e,Z0=z0+nz*e,X1=x1+nx*e,Z1=z1+nz*e,q=[B.v(X0,b,Z0,N,co,u,.01,99,b,s,sd,0),B.v(X1,b,Z1,N,co,v,.01,99,b,s,sd,0),B.v(X1,g1+h,Z1,N,co,v,g1+h-b,99,b,s,sd,0),B.v(X0,g0+h,Z0,N,co,u,g0+h-b,99,b,s,sd,0)];
+    const y=(z1-z0)*nx-(x1-x0)*nz>0?k:-k;y>0?B.i.push(q[0],q[2],q[1],q[0],q[3],q[2]):B.i.push(q[0],q[1],q[2],q[0],q[2],q[3])}
+  if(!tole)B.box((x0+x1)/2,(g0+g1)/2+h,(z0+z1)/2,P/2,.05,.13,[150,147,140],b,Math.atan2(z1-z0,x1-x0))}
+function*clore(scene){const cell=new Map(),r=rng(4242),o={};let n=0;
+  for(const R of roads){if(R.c>2||R.len<14)continue;for(const sd of[1,-1]){let s=2+r()*6;while(s<R.len-6){const l=Math.min(9+r()*13,R.len-2-s),t=r(),seed=r()*250|0,d=R.w/2+2.75+r()*.5;const s0=s;s+=l+(r()<.4?1.2:0);if(t>.72||l<5)continue;const tole=t<.5,P=tole?.86:1.72;
+      at(R,s0+l/2,o);const mx=o.x+o.dz*sd*d,mz=o.z-o.dx*sd*d;if(MORONI&&mx*mx+mz*mz<330*330)continue;
+      let m=null;for(const q of buildings.near(mx,mz,24)){if(q.monu||q.k===3||q.k===5||q.k===7){m=null;break}if(!m)for(const e of[3.5,6,9,12,15,18,21])if(inPoly(q,mx+o.dz*sd*e,mz-o.dx*sd*e)){m=q;break}}if(!m||m.boutique&&r()<.7)continue;
+      const N=Math.floor(l/P),po=(r()*(N-1))|0;let deb=null,fx,fz,lx,lz,suite=[];const fin=()=>{if(deb===null)return;const L0=suite;suite=[];if(L0.length*P<2.4){deb=null;return}for(const[x0,z0,x1,z1,nx,nz,i]of L0){const k=Math.floor(x0/CH)+','+Math.floor(z0/CH);let B=cell.get(k);if(!B)cell.set(k,B=new Buf);panneau(B,x0,z0,x1,z1,nx,nz,tole,i,seed);n++;occDisc((x0+x1)/2,(z0+z1)/2,.4,4)}const L=Math.hypot(lx-fx,lz-fz);clotures.push({x:(fx+lx)/2,z:(fz+lz)/2,a:Math.atan2(-(lz-fz),lx-fx),hx:L/2,hz:.08});deb=null};
+      for(let i=0;i<N;i++){at(R,s0+i*P,o);const x0=o.x+o.dz*sd*d,z0=o.z-o.dx*sd*d,ox=o.dx,oz=o.dz;at(R,s0+(i+1)*P,o);const x1=o.x+o.dz*sd*d,z1=o.z-o.dx*sd*d,nx=-o.dz*sd,nz=o.dx*sd;let ok=i!==po&&!(tole&&i===po+1)&&ox*o.dx+oz*o.dz>.999;
+        for(const e of[-.8,0,.8])for(const[x,z]of[[x0,z0],[x1,z1]])if(occAt(x+nx*e,z+nz*e)&9)ok=false;
+        if(ok)for(const q of roadHash.near(x0,z0,9)){if(q.c>2&&q.w<1.5)continue;const u=clamp(((x0-q.ax)*q.dx+(z0-q.az)*q.dz)/q.l2,0,1);if(Math.hypot(q.ax+q.dx*u-x0,q.az+q.dz*u-z0)<q.w/2+2.4){ok=false;break}}
+        if(!ok||Math.abs(ground(x0,z0)-ground(x1,z1))>.5){fin();continue}
+        if(deb!==null&&(x1-x0)*(lx-fx)+(z1-z0)*(lz-fz)<.9995*Math.hypot(x1-x0,z1-z0)*Math.hypot(lx-fx,lz-fz))fin();if(deb===null){deb=i;fx=x0;fz=z0}lx=x1;lz=z1;suite.push([x0,z0,x1,z1,nx,nz,i])}
+      fin()}}if(n>400){n=0;yield 0}}
+  for(const B of cell.values()){const m=B.mesh(mats.wall);m.userData.det=1;scene.add(m);villes.push(m)}}
 function oneBuilding(B,k,lv,p,r,Bd){
   const n=p.length/2;let lo=1e9,hi=-1e9,ar=0,cx=0,cz=0;
   for(let i=0;i<n;i++){const j=(i+1)%n,g=ground(p[i*2],p[i*2+1]);lo=Math.min(lo,g);hi=Math.max(hi,g);ar+=p[i*2]*p[j*2+1]-p[j*2]*p[i*2+1];cx+=p[i*2]/n;cz+=p[i*2+1]/n}ar=Math.abs(ar)/2;if(remplace(cx,cz))return;
@@ -164,10 +191,12 @@ function oneBuilding(B,k,lv,p,r,Bd){
   if(!lv)lv=k===3?1+(ar>140):k===7||k===5?1:k===6||k===4?2:k===2?1+(r()<.55)+(r()<.2):ar<45?1:r()<(medina?.3:town?.52:.72)?1:r()<.82?2:3;
   let st=k===2?1:k===3?2:k===4||k===6?3:k===5||k===7?4:medina?5:r()<.09?6:0;
   const poi=[...poiHash.near(cx,cz,2)];if(st===0&&town&&r()<.13)st=1;
-  const seed=r()*250|0;let col=st===2?[255,255,250]:medina?pick(r,[PAL[0],PAL[3],PAL[9],PAL[13],PAL[15],PAL[1]]):st===4?pick(r,ROOF):st===6?CONC[1]:pick(r,PAL);
+  p.k=k;p.boutique=st===1;const seed=r()*250|0,h2=(seed*37%251)/251,h3=(seed*91%241)/241;let col=st===2?[255,255,250]:medina?pick(r,[PAL[0],PAL[3],PAL[9],PAL[13],PAL[15],PAL[1]]):st===4?pick(r,ROOF):st===6?CONC[1]:pick(r,PAL);
   const f=.9+r()*.13;col=col.map(v=>Math.min(255,v*f));
+  // releve de rue : beaucoup de facades gris ciment jamais peintes, quelques turquoises, peu de jaune vif
+  if(!medina&&(st===0||st===1||st===6)){if(h2<.4)col=[[150,149,145],[168,165,158],[136,137,136],[182,178,168]][seed%4];else if(h2<.435)col=[112,176,174];else if(h2<.48)col=[142,168,196];else{const g=(col[0]+col[1]+col[2])/3;col=col.map(v=>v*.72+g*.28)}}
   const base=lo-1.2,H=lv*3,top=hi+H;
-  const tin=n===4&&k!==3&&k!==4&&ar<330&&lv<=2&&!medina&&r()<(town?.56:.74),flat=!tin,par=flat&&k!==7?(st===6?.0:.55):0;
+  const tin=n===4&&k!==3&&k!==4&&ar<330&&lv<=2&&!medina&&r()<(town?.56:.74),flat=!tin,par=flat&&k!==7?(st===6?.0:.55):0;if(tin&&lv===1&&ar<75&&st===0&&h3<.45)st=8;
   let peri=0;
   for(let i=0;i<n;i++){const j=(i+1)%n,ax=p[i*2],az=p[i*2+1],bx=p[j*2],bz=p[j*2+1],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz);if(l<.05)continue;peri+=l;
     const N=[dz/l,0,-dx/l],vb=base-hi,vt=H+par;
@@ -199,6 +228,7 @@ function oneBuilding(B,k,lv,p,r,Bd){
       const garde=r()<.5?col:pick(r,[[70,72,74],[235,232,222],[120,84,54]]);
       if(lv>=2&&r()<.62)for(let f=1;f<lv;f++){const y=hi+f*3,w=bl*(.3+r()*.18),pr=.5+r()*.18;bo(0,y-.07,pr,w,.09,pr,CONC[f%4]);bo(0,y+.92,pr*2-.04,w,.035,.035,garde);for(const s of[-1,1])bo(s*(w-.03),y+.48,pr,.03,.46,pr,garde);if(garde===col)bo(0,y+.45,pr*2-.04,w,.45,.04,garde);else for(let u=-w+.25;u<w;u+=.42)bo(u,y+.45,pr*2-.04,.014,.45,.014,garde)}
       else if((st===1||r()<.2)&&lv<3){const w=bl*(.36+r()*.12),cl=pick(r,ROOF);bo(0,hi+2.72,.72,w,.035,.74,cl);for(const s of[-1,1])bo(s*(w-.08),hi+1.3,1.38,.035,1.42,.035,[120,112,100])}
+      if(seed%5<2)bo(bl*.32*(seed%2?1:-1),hi+1.55,.07,.13,.2,.07,[176,178,176]);
       if(lv>1&&r()<.3)bo((r()-.5)*bl*.6,hi+3*(lv-1)+2.35,.2,.42,.27,.18,[232,232,226])}}}
   if(k===3){ // minaret
     let b=0,bd=1e9;const nr=nearRoad(cx,cz,60);for(let i=0;i<n;i++){const d=nr?Math.hypot(p[i*2]-nr.x,p[i*2+1]-nr.z):i;if(d<bd){bd=d;b=i}}
@@ -227,6 +257,7 @@ export function* buildCity(scene){
   for(let ci=0;ci<list.length;ci++){const c=list[ci],B=new Buf(),Bd=new Buf(),r=rng(ci*77+5);
     for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}if(!surRue(p))oneBuilding(B,b[s],b[s+1],p,r,Bd);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
     for(const[q,det]of[[B,0],[Bd,1]])if(q.i.length){const m=q.mesh(mats.wall);m.userData.det=det;scene.add(m);villes.push(m)}}
+  for(const n of clore(scene))yield{p:.999,d:0};
   {const e=placeSigns();e.name='enseignes';scene.add(e)};yield{p:1,d:99999}
 }
 // ---------- rues
