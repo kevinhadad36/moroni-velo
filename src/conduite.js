@@ -4,6 +4,7 @@ import {W,ground,clamp,lerp,inPoly} from './util.js';
 import {nearRoad,buildings,mats} from './city.js';
 import {obstacles,libreMur} from './life.js';
 import {marcheur,gareur} from './pied.js';
+import {foulee} from './allure.js';
 import {veloExt,motoExt,motoPoste,autoPoste,auto,MODELES} from './vehicules.js';
 // top : vitesse max (m/s) ; acc : reprise ; emp : empattement ; braq : angle de braquage ; lat : adherence ; hors : perte hors route
 export const VEH={
@@ -25,7 +26,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   const cleVue=t=>t==='auto'?'mv_vue_auto':t==='pied'?'mv_vue_pied':'mv_vue',vueDe=t=>{try{const r=localStorage.getItem(cleVue(t));return r===null?t==='auto'||t==='pied':r==='1'}catch{return t!=='velo'&&t!=='moto'}};let ext=vueDe('velo');
   Object.assign(S,{veh:'velo',wh:0,whv:0,whd:0,chute:0,chocs:0,gaz:0,frn:0,glisse:0,passe:0,rap:0,regime:0,camA:null,elan:0});
   // vue du conducteur et vue de l'exterieur, fabriquees au premier usage
-  function modele(v){if(faits[v])return faits[v];const V=VEH[v];let p,e;if(v==='pied'){p=new THREE.Group();e=marcheur(mats.solid)}else if(v==='velo'){p=makeBike();e=veloExt(mats.solid)}else if(v==='moto'){p=motoPoste(mats.solid);e=motoExt(mats.solid)}else{p=autoPoste(mats.solid,v,V.teinte);e=inst(auto(v),V.teinte)}
+  function modele(v){if(faits[v])return faits[v];const V=VEH[v];let p,e;if(v==='pied'){p=new THREE.Group();e=marcheur(mats)}else if(v==='velo'){p=makeBike();e=veloExt(mats.solid,mats)}else if(v==='moto'){p=motoPoste(mats.solid);e=motoExt(mats.solid,mats)}else{p=autoPoste(mats.solid,v,V.teinte);e=inst(auto(v),V.teinte)}
     if(V.type!=='velo')p.traverse(o=>{if(o.isMesh)o.receiveShadow=true});p.visible=e.visible=false;scene.add(p,e);return faits[v]={p,e}}
   let m=modele('velo');
   const gar=gareur({scene,mat:mats.solid,auto:v=>inst(auto(v),VEH[v].teinte),VEH});
@@ -82,7 +83,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     const nr=S.road=nearRoad(S.x,S.z,14,4);S.off=!nr||nr.d>nr.s.w/2+1.6;const dir=!ext&&l>0?S.camA-Math.atan2(ix,iy):S.a,fx=Math.sin(dir),fz=Math.cos(dir),sl=ground(S.x+fx*.5,S.z+fz*.5)-ground(S.x-fx*.5,S.z-fz*.5);but*=clamp(1-Math.max(0,sl)*.7,.45,1)*(ext?Math.max(.25,Math.cos(err)):1);S.v+=clamp(but-S.v,-14*dt,(S.v<2?9:5)*dt);if(S.v<.02&&!l)S.v=0;
     if((keys.Space||entree.frein)&&!S.saut&&!S.sautB){S.vy=3.7;S.saut=.001;S.sautB=1}if(!keys.Space&&!entree.frein)S.sautB=0;if(S.saut>0){S.vy-=11.5*dt;S.saut+=S.vy*dt;if(S.saut<=0){S.saut=S.vy=0;if(son&&son.pas)son.pas(1,S.off)}}
     const ox=S.x,oz=S.z,oa=S.a;S.x+=fx*S.v*dt;S.z+=fz*S.v*dt;gar.pousser(S,V.R);const v0=S.v;circulation(dt,V.R);collide(0,V.R);S.a=oa;/* le long d'un mur, on glisse sans s'arreter net */const fait=Math.hypot(S.x-ox,S.z-oz)/dt;S.v=Math.min(v0,Math.max(fait,v0*.25));bords(ox,oz,dt,V);
-    S.coince=0;S.st=S.roll=S.pitch=S.gaz=S.frn=S.glisse=0;const av=Math.min(S.v,fait);S.dist+=av*dt;const c=clamp((av-2.1)/2.4,0,1);S.course=lerp(S.course||0,c,1-Math.exp(-dt*9));const p0=S.ped;if(!S.saut)S.ped+=Math.PI*av/lerp(.86,1.85,S.course)*dt;if(son&&son.pas&&Math.floor(p0/Math.PI+.5)!==Math.floor(S.ped/Math.PI+.5))son.pas(.35+S.course*.5,S.off);
+    S.coince=0;S.st=S.roll=S.pitch=S.gaz=S.frn=S.glisse=0;const av=Math.min(S.v,fait);S.dist+=av*dt;const c=av>2.15?1:av<1.95?0:Math.round(S.course||0);S.course=clamp((S.course||0)+clamp(c-(S.course||0),-4*dt,4*dt),0,1);const p0=S.ped;if(!S.saut)S.ped+=2*Math.PI*av/foulee(av,S.course)*dt;if(son&&son.pas&&av>.2&&Math.floor(p0/Math.PI)!==Math.floor(S.ped/Math.PI))son.pas(.35+S.course*.5,S.off);
     const h=nr?clamp(.18-Math.max(0,nr.d-nr.s.w/2)*.075,.085,.18):.085,gy=ground(S.x,S.z)+h;S.y=Math.abs(S.y-gy)>3?gy:lerp(S.y,gy,1-Math.exp(-dt*16))}
   // limites du jeu : bord de la zone et bord de mer
   function bords(ox,oz,dt,V){const B=26,av=Math.abs(S.v);if(S.x<W.x0+B||S.x>W.x1-B||S.z<W.z0+B||S.z>W.z1-B){S.x=clamp(S.x,W.x0+B,W.x1-B);S.z=clamp(S.z,W.z0+B,W.z1-B);S.v*=.8;toast('Fin de la zone','Le reste de Ngazidja viendra plus tard. Fais demi-tour.')}
@@ -118,10 +119,10 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   // ----- poser le vehicule et la camera
   const E1=new THREE.Euler(0,0,0,'YXZ'),v3=new THREE.Vector3(),v4=new THREE.Vector3(),M4=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0);
   function poser(){const V=VEH[S.veh],o=ext?m.e:m.p,u=o.userData,s=Math.sin(S.a),c=Math.cos(S.a);m.p.visible=!ext;m.e.visible=ext;let y=S.y,av=0;if(S.wh>0){y+=.52*Math.sin(S.wh);av=-.52*(1-Math.cos(S.wh))}
-    if(V.type==='pied'){if(ext){o.position.set(S.x,S.y+(S.saut||0)-.01,S.z);o.rotation.set(0,S.a,0);u.pose(S.ped,Math.min(S.v,9),S.course||0,S.saut||0,S.t)}return}
-    o.position.set(S.x+s*av,y-(ext?.02:0),S.z+c*av);const t=V.type;o.rotation.set(-S.pitch-S.wh,S.a,S.roll*(t==='velo'?.8:t==='moto'?1:-1),'YXZ');
+    if(V.type==='pied'){if(ext){o.position.set(S.x,S.y+(S.saut||0)+.03,S.z);o.rotation.set(0,S.a,0);u.pose(S.ped,Math.min(S.v,9),S.course||0,S.saut||0,S.t)}return}
+    o.position.set(S.x+s*av,y-(!ext?0:V.type==='auto'?.02:-.012),S.z+c*av);const t=V.type;o.rotation.set(-S.pitch-S.wh,S.a,S.roll*(t==='velo'?.8:t==='moto'?1:-1),'YXZ');
     if(t==='velo'&&!ext){u.bar.rotation.y=-S.st*.38;u.w.children[0].rotation.set(0,Math.PI/2,0);u.w.rotation.x=S.wheel}
-    else if(ext&&t!=='auto'){u.bar.rotation.y=-S.st*(t==='velo'?.42:.3);u.wf.rotation.x=u.wr.rotation.x=S.wheel;if(u.pied)u.pied(S.ped)}
+    else if(ext&&t!=='auto'){u.bar.rotation.y=-S.st*(t==='velo'?.42:.3);u.wf.rotation.x=u.wr.rotation.x=S.wheel;if(u.pied)u.pied(S.ped,-S.st*(t==='velo'?.42:.3))}
     else if(t==='moto'){u.bar.rotation.y=-S.st*.22;u.w.children[0].rotation.set(0,0,0);u.w.rotation.x=S.wheel;u.aig.rotation.set(-.95,0,0);u.aig.rotateY(2.2-Math.abs(S.v)/V.top*4.4)}
     else if(t==='auto'&&!ext){u.volant.rotation.z=S.st*1.5;u.aig.rotation.set(-.35,0,2.1-Math.abs(S.v)/V.top*4.2)}}
   function camera(p,q,dedans){const V=VEH[S.veh],s=Math.sin(S.a),c=Math.cos(S.a),av=Math.abs(S.v);
@@ -129,7 +130,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
       for(let t=.6;t<=d;t+=.35){const X=hx-Math.sin(a)*t,Z=hz-Math.cos(a)*t;let ds=false;for(const b of buildings.near(X,Z,1))if(inPoly(b,X,Z)){ds=true;break}if(ds){d=Math.max(.9,t-.5);break}}
       S.camD=S.camD===undefined?d:d<S.camD?d:lerp(S.camD,d,.06);d=S.camD;const colle=clamp(1-d/D,0,1);p.set(hx-Math.sin(a)*d,hy+dy*d/D+.25+colle*D*.75,hz-Math.cos(a)*d);/* mur derriere : on passe au-dessus */const g=ground(p.x,p.z)+.45;if(p.y<g)p.y=g;v3.set(hx+Math.sin(a)*1.5,hy-.05,hz+Math.cos(a)*1.5);M4.lookAt(p,v3,UP);q.setFromRotationMatrix(M4);return}
     if(V.type==='auto'){const e=(m.p.userData.oeil)||[.36,1.2,.1];const sec=S.off?Math.sin(S.dist*4)*.008*Math.min(1,av/5):0;p.set(S.x+c*e[0]+s*e[2],S.y+e[1]+sec-e[0]*Math.sin(S.roll),S.z-s*e[0]+c*e[2]);E1.set(S.pitch*.9-.07+S.ly*.8,S.a+Math.PI+S.lx,S.roll*.8);q.setFromEuler(E1);return}
-    if(V.type==='pied'){const m=Math.min(1,av/1.5),a=dedans?S.a:S.camA??S.a,b=Math.abs(Math.sin(S.ped))*lerp(.022,.05,S.course||0)*m;p.set(S.x,S.y+1.62+(S.saut||0)+b,S.z);E1.set(-.06+S.ly,a+Math.PI+S.lx,Math.sin(S.ped)*.004*m);q.setFromEuler(E1);return}
+    if(V.type==='pied'){const m=Math.min(1,av/1.5),a=dedans?S.a:S.camA??S.a,b=Math.cos(2*(S.ped-lerp(1.8,2.32,S.course||0)))*lerp(.019,.03,S.course||0)*m;p.set(S.x,S.y+1.62+(S.saut||0)+b,S.z);E1.set(-.06+S.ly,a+Math.PI+S.lx,Math.sin(S.ped)*.004*m);q.setFromEuler(E1);return}
     const vb=V.type==='velo'?Math.sin(S.ped*2)*.008*clamp(S.v/5,0,1):Math.sin(S.t*70)*.0008,rough=S.off?Math.sin(S.dist*7)*.006:0;let ey=1.63+(V.type==='moto'?-.08:0)+vb+rough,ez=-.12;
     if(S.wh>0){const a=S.wh,y0=ey,z0=ez+.52;ey=y0*Math.cos(a)+z0*Math.sin(a);ez=z0*Math.cos(a)-y0*Math.sin(a)-.52}
     p.set(S.x+s*ez,S.y+ey,S.z+c*ez);const l=V.type==='moto'?S.roll*.18:0;p.x-=c*l;p.z+=s*l;

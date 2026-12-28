@@ -1,3 +1,4 @@
+import {POSE_GLSL,uPose} from './corps.js';
 import * as THREE from 'three';
 import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,inPoly,Hash,lerp} from './util.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
@@ -104,7 +105,7 @@ float pud=uMouille*smoothstep(.5,.62,n5+n2*.2);vec2 rv=vec2(0.);if(uPluie>.02&&d
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vP;varying vec3 vNo;uniform sampler2D uN;'+FX_GLSL).replace('#include <color_fragment>',MONU);
     tail(s,'float dm=length(vViewPosition);if(uFxRelief>0.&&bh!=0.)normal=bumpN(-vViewPosition,normal,bh*(1.-smoothstep(20.,80.,dm)),uFxRelief);');
     commun(s,'vP',{emis:'if(k>6.5&&k<7.5)totalEmissiveRadiance+=vColor*vec3(1.,.66,.34)*uNuit*(.34+.3*smoothstep(4.5,.5,mod(hh,4.)));if(k>1.5&&k<2.5)totalEmissiveRadiance+=mix(vec3(1.,.62,.3),vec3(.8,.92,1.),step(.6,fract(al*7.)))*step(.6,al)*uNuit*.5;'})}}
-  mats.solid=objets(STD,false);mats.gens=objets(STD,true);mats.ecrit=t=>{const e=new THREE.MeshLambertMaterial({map:t,transparent:true,alphaTest:.3,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});e.onBeforeCompile=s=>commun(s,null,{emis:'totalEmissiveRadiance+=diffuseColor.rgb*uNuit*.3;'});return e};mats.gensOmbre=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});mats.gensOmbre.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+MARCHE).replace('#include <begin_vertex>','vec3 transformed=position;vec3 nul=vec3(0.,1.,0.);marcher(transformed,nul);')};
+  mats.solid=objets(STD,false);mats.gens=objets(STD,true);mats.ecrit=t=>{const e=new THREE.MeshLambertMaterial({map:t,transparent:true,alphaTest:.3,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});e.onBeforeCompile=s=>commun(s,null,{emis:'totalEmissiveRadiance+=diffuseColor.rgb*uNuit*.3;'});return e};mats.gensOmbre=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});mats.gensOmbre.onBeforeCompile=s=>{s.uniforms.uPose=uPose;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+POSE_GLSL).replace('#include <begin_vertex>','vec3 transformed=position;vec3 nul=vec3(0.,1.,0.);articuler(transformed,nul);')};
 }
 // lieux connus : la matiere vient du code uv.x (voir C dans monuments.js), uv.y = altitude du sol
 const MONU=`float k=floor(vK.x+.5),hh=vP.y-vK.y,fR=.92,fM=0.,bh=0.,al=0.;vec3 No=normalize(vNo);float plat=step(.7,abs(No.y));float u=mix(dot(vP.xz,vec2(No.z,-No.x)),vP.x,plat),v=mix(vP.y,vP.z,plat);
@@ -119,17 +120,9 @@ else if(k<6.5){c*=.72+.34*n1+.2*(ng-.4);c*=mix(1.,1.-smoothstep(.5,.85,cl)*.34*(
 else if(k<8.5){c*=.9+.14*n1;fR=.38;fM=.05;}
 else{c*=.7+.5*n1;fR=.05;fM=.1;}
 diffuseColor.rgb*=c;`;
-// la marche : cuisses, genoux, bras et bas de robe tournent dans le shader (iW = phase, amplitude)
-const MARCHE=`attribute vec2 iW;
-void tourne(inout vec3 p,inout vec3 n,float y,float a){float c=cos(a),s=sin(a);p.y-=y;p.yz=vec2(p.y*c+p.z*s,p.z*c-p.y*s);n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s);p.y+=y;}
-void marcher(inout vec3 p,inout vec3 n){if(uv.y<9.)return;float m=floor(uv.y-9.5),s=sin(iW.x),a=iW.y;
- if(m>4.5&&m<6.5){float d=m<5.5?1.:-1.;tourne(p,n,.47,-max(0.,cos(iW.x)*d*-1.)*a*1.7);tourne(p,n,.88,s*d*a);}
- else if(m>.5&&m<2.5)tourne(p,n,.88,s*(m<1.5?1.:-1.)*a);
- else if(m>2.5&&m<4.5)tourne(p,n,1.38,-s*(m<3.5?1.:-1.)*a*.75);
- else if(m>6.5){float k=max(0.,.95-p.y);p.z+=s*sign(p.x+.001)*k*k*a*.42*smoothstep(0.,.12,abs(p.x));p.x+=cos(iW.x*2.)*k*.012;}}`;
 // objets, voitures, gens : le code de matiere est dans uv.x (voir modeles.js)
-function objets(STD,gens){const m=STD?new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:1}):new THREE.MeshLambertMaterial({vertexColors:true});
-  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?MARCHE:'')).replace('#include <beginnormal_vertex>','vec3 objectNormal=normal;vK=uv;vL0=position;vec3 pM=position;'+(gens?'marcher(pM,objectNormal);':'')).replace('#include <begin_vertex>','vec3 transformed=pM;').replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(min(color.r,min(color.g,color.b))<.95&&(uv.x>-3.5||uv.x<-4.5))vColor=color;\n#endif'); // la couleur choisie ne teinte que la carrosserie et les tissus clairs
+function objets(STD,gens){const m0=STD?new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:1}):new THREE.MeshLambertMaterial({vertexColors:true}),m=m0;m.customProgramCacheKey=()=>'objets'+STD+gens;
+  m.onBeforeCompile=s=>{if(gens)s.uniforms.uPose=uPose;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?POSE_GLSL:'')).replace('#include <beginnormal_vertex>','vec3 objectNormal=normal;vK=uv;vL0=position;vec3 pM=position;'+(gens?'articuler(pM,objectNormal);':'')).replace('#include <begin_vertex>','vec3 transformed=pM;').replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(min(color.r,min(color.g,color.b))<.95&&(uv.x>-3.5||uv.x<-4.5))vColor=color;\n#endif'); // la couleur choisie ne teinte que la carrosserie et les tissus clairs
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;').replace('#include <color_fragment>',`float k=floor(vK.x+.5);float fR=.88,fM=0.;
 if(k>-6.5&&k<-5.5){ // tissu a motifs : bandes, rosaces, points, dans la couleur du vetement
   vec2 q=vec2(atan(vL0.x,vL0.z)*1.59,vL0.y*5.5);vec2 g=fract(q)-.5;float r=length(g),a=atan(g.y,g.x);float mo=smoothstep(.05,.0,abs(r-.27-.07*cos(a*6.)))+smoothstep(.11,.07,r);float bd=smoothstep(.42,.46,abs(fract(vL0.y*1.4)-.5));

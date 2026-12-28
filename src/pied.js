@@ -1,26 +1,14 @@
 // Le joueur a pied : un corps articule (sans visage), qui marche, court et saute, et le vehicule qu'il laisse gare.
 import * as THREE from 'three';
-import {clamp,lerp} from './util.js';
-import {Kit,T} from './modeles.js';
+import {clamp} from './util.js';
 import {veloExt,motoExt} from './vehicules.js';
-const Bx=(a,b,c)=>new THREE.BoxGeometry(a,b,c),Sp=(r,a=12,b=9,...k)=>new THREE.SphereGeometry(r,a,b,...k),Ca=(r,l,n=9)=>new THREE.CapsuleGeometry(r,l,4,n);
-const PEAU='#7a5038',CHEM='#f1ede2',JEAN='#2b3a55',CHEV='#15100d',CUIR='#3a2a1e';
-const CU=.45,MO=.42,PI=.075; // cuisse, mollet, hauteur du pied
-export function marcheur(mat){
-  const g=new THREE.Group(),me=(f)=>{const K=new Kit;f(K);const m=new THREE.Mesh(K.geo(),mat);m.castShadow=m.receiveShadow=true;return m},grp=(p,x,y,z)=>{const o=new THREE.Group();o.position.set(x,y,z);p.add(o);return o};
-  const bas=grp(g,0,.95,0),haut=grp(bas,0,.04,0);
-  bas.add(me(K=>{K.piece(Ca(.125,.1,12),JEAN,T(0,.0,0,0,0,Math.PI/2,[1,1,.82]));K.piece(new THREE.CylinderGeometry(.158,.16,.09,20),JEAN,T(0,.035,0,0,0,0,[1,1,.72]));K.piece(new THREE.CylinderGeometry(.163,.163,.034,20),CUIR,T(0,.082,0,0,0,0,[1,1,.73]))}));
-  haut.add(me(K=>{// chemise : ventre, poitrine, epaules, bas de chemise
-    K.piece(new THREE.LatheGeometry([[.145,.03],[.158,.05],[.156,.09],[.149,.18],[.163,.29],[.176,.37],[.172,.42],[.14,.47],[.085,.505],[.05,.515]].map(p=>new THREE.Vector2(...p)),20),CHEM,T(0,0,0,0,0,0,[1,1,.68]));for(const s of[1,-1])K.piece(Sp(.068,12,9),CHEM,T(s*.165,.425,-.003,0,0,0,[1.05,.95,.95]));
-    K.piece(new THREE.CylinderGeometry(.05,.056,.12,10),PEAU,T(0,.55,0));K.piece(new THREE.TorusGeometry(.06,.016,6,14),CHEM,T(0,.51,.0,Math.PI/2));
-    K.piece(Sp(.102,16,12),PEAU,T(0,.695,.018,0,0,0,[.86,1.14,.98]));K.piece(Sp(.109,14,9,0,7,0,1.5),CHEV,T(0,.705,.002,-.2,0,0,[.9,1.12,1.02]));for(const s of[1,-1])K.piece(Sp(.022,7,6),PEAU,T(s*.089,.69,.012,0,0,0,[.5,1.1,.8]))}));
-  const bras=[1,-1].map(s=>{const e=grp(haut,s*.198,.455,-.005),c=me(K=>{K.piece(Ca(.053,.15,10),CHEM,T(0,-.09,0));K.piece(new THREE.CylinderGeometry(.056,.06,.05,10),CHEM,T(0,-.19,0));K.piece(Ca(.041,.14),PEAU,T(0,-.2,0))});e.add(c);const a=grp(e,0,-.28,0);a.add(me(K=>{K.piece(Ca(.037,.18),PEAU,T(0,-.11,0));K.piece(Bx(.028,.1,.062),PEAU,T(0,-.275,.005))}));return{s,e,a}});
-  const jam=[1,-1].map(s=>{const h=grp(bas,s*.092,-.02,0);h.add(me(K=>{K.piece(Ca(.077,CU-.09,10),JEAN,T(0,-CU/2,0))}));const k=grp(h,0,-CU,0);k.add(me(K=>{K.piece(Ca(.057,MO-.09,10),JEAN,T(0,-MO/2+.01,0))}));const p=grp(k,0,-MO,0);p.add(me(K=>{K.piece(Ca(.042,.15,8),CUIR,T(0,-.032,.055,Math.PI/2,0,0,[1,1,.8]));K.piece(Bx(.084,.02,.24),'#1b1512',T(0,-.063,.05))}));return{s,h,k,p}});
-  // ph : phase du pas ; v : vitesse ; c : part de course 0..1 ; air : hauteur du saut
-  g.userData.pose=(ph,v,c,air,t)=>{const m=clamp(v/1.1,0,1),A=lerp(.47,.78,c)*m,K=lerp(1.0,1.75,c)*m,saut=clamp(air*5,0,1);let sol=0;
-    for(const j of jam){const p=ph+(j.s>0?0:Math.PI),x=Math.cos(p-.25);let h=A*Math.sin(p)+c*m*.12,k=.05+m*lerp(.08,.3,c)+K*Math.pow(Math.max(0,x),1.4);if(saut){h=lerp(h,j.s>0?.75:.15,saut);k=lerp(k,j.s>0?1.25:.7,saut)}j.h.rotation.x=-h;j.k.rotation.x=k;j.p.rotation.x=clamp((h-k)*.75,-.9,.4)+(x>0?m*.15:0);sol=Math.max(sol,CU*Math.cos(h)+MO*Math.cos(h-k)+PI)}
-    for(const b of bras){const p=ph+(b.s>0?Math.PI:0);b.e.rotation.set(lerp(-(A*lerp(.75,.85,c)*Math.sin(p)-c*m*.1),-.5,saut),0,b.s*(.09+.05*c+saut*.5));b.a.rotation.x=-lerp(.14+.16*m+m*.14*Math.max(0,Math.sin(p)),1.5,c*m)}
-    bas.position.y=sol+.02+c*m*.045*(1-Math.cos(ph*2))*.5;bas.rotation.y=-.1*m*Math.sin(ph);haut.rotation.set(.03+m*.03+c*m*.15+Math.sin(t*1.6)*.006*(1-m),.2*m*Math.sin(ph),0)};
+import {joueur,personne} from './corps.js';
+import {allure,vide,melange,HA} from './allure.js';
+export function marcheur(mats){const g=new THREE.Group(),m=personne(joueur(),mats.gens,mats.gensOmbre),o=vide(),s=vide();g.add(m);
+  // en l'air : on se regroupe, puis on tend les jambes vers le sol
+  const saute=(v,c)=>{s.y=HA;s.x=s.lac=s.liste=s.dosy=s.dosz=s.tetey=0;s.dos=.16;s.tete=-.1;s.o[0].fill(0);s.o[1].fill(0);s.j[0]=[.95+c*.2,1.15,-.25,-.03];s.j[1]=[.12-c*.45,.75+c*.3,-.45,.03];s.b[0]=[-.35-c*.3,-.2,.5,.7+c*.5];s.b[1]=[.75,-.2,.35,.9+c*.5];return s};
+  // ph : phase du cycle (2 pi = deux pas) ; v : vitesse ; c : part de course 0..1 ; air : hauteur du saut
+  g.userData.o=o;g.userData.pose=(ph,v,c,air,t)=>{allure(o,ph,v,c,t);o.t=ph;if(air)melange(o,o,saute(v,c),clamp(air*5,0,1));m.poser(o)};
   g.userData.pose(0,0,0,0,0);return g}
 // vehicule gare : le meme, sans personne dessus
 export function gareur({scene,mat,auto,VEH}){const faits={};let G=null;

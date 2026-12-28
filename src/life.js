@@ -6,7 +6,9 @@ import {vegAt} from './ortho.js';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {commun} from './fx.js';
 import {auto,MODELES} from './vehicules.js';
-import {Kit,T,homme,jeune,femme,porteuse,boutre,lampadaire} from './modeles.js';
+import {Kit,T,boutre,lampadaire} from './modeles.js';
+import {homme,jeune,femme,porteuse,reserver,ecrire} from './corps.js';
+import {allure,vide,foulee} from './allure.js';
 export {Kit,T};
 // ---- petites pieces fusionnees, avec couleur par sommet
 const Bx=(a,b,c)=>new THREE.BoxGeometry(a,b,c),Cy=(a,b,h,n=6)=>new THREE.CylinderGeometry(a,b,h,n,1);
@@ -128,7 +130,7 @@ export function onSlope(x,z,a,h,L=1.25,w=.74){const s=Math.sin(a),c=Math.cos(a),
 // ================= circulation et passants
 const ROULENT=['puce','safari','puce','mina','doyen','ravi','safari','puce','mbeba','kapu','puce','safari','mina','doyen','ravi','puce','safari','tigri','mbeba','puce','mina','safari','doyen','kapu','ravi'];
 export class Traffic{
-  constructor(scene){this.r=rng(17);this.cars=[];this.ppl=[];const mk=(g,n)=>{const m=new THREE.InstancedMesh(g,mats.gens,n);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.customDepthMaterial=mats.gensOmbre;g.setAttribute('iW',m.pas=new THREE.InstancedBufferAttribute(new Float32Array(n*2),2));scene.add(m);return m};
+  constructor(scene){this.r=rng(17);this.cars=[];this.ppl=[];const mk=(g,n)=>{const m=new THREE.InstancedMesh(g,mats.gens,n);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.customDepthMaterial=mats.gensOmbre;m.lig=reserver(n);g.setAttribute('iP',new THREE.InstancedBufferAttribute(Float32Array.from({length:n},(_,i)=>m.lig+i),1));scene.add(m);return m};
     this.mp=[mk(homme(),14),mk(jeune(),18),mk(femme(),18),mk(porteuse(),6)];
     ROULENT.forEach((n,i)=>{const o=MODELES[n];this.cars.push({car:true,n,i,col:couleur(this.r),hx:o.w/2,hz:o.L/2,L:o.L/2-.75,w:o.w/2-.12,x:1e6,z:1e6})});
     this.mp.forEach((m,t)=>{for(let i=0;i<m.count;i++){this.ppl.push({m,i,t,k:this.r()*.4,x:1e6,z:1e6});m.setColorAt(i,_c.set(t===0?pick(this.r,['#f6f3ea','#f6f3ea','#e2dccb','#cdd6d8']):pick(this.r,t===1?SHIRT:CLOTH)))}})}
@@ -154,9 +156,11 @@ export class Traffic{
     // s'ecarter du joueur
     if(p.fuite>0){p.fuite-=dt;if(p.fu&&libreMur(p.x+p.fu[0]*.5,p.z+p.fu[1]*.5,.3)){tx=p.fu[0]*9;tz=p.fu[1]*9}}
     const l=Math.hypot(tx,tz),pas=Math.min(l,(p.fuite>0?2.3:p.top*1.9)*dt),k=l>1e-5?pas/l:0;p.x+=tx*k;p.z+=tz*k;const v=pas/dt;p.vit+=(v-p.vit)*Math.min(1,dt*6);
-    const a=p.vit>.25&&l>1e-4?Math.atan2(tx,tz):p.stand?Math.atan2(-O.dz*p.side,O.dx*p.side):p.a;p.a+=Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a))*Math.min(1,dt*5);p.pas+=pas*4.4;
-    p.m.pas.setXY(p.i,p.pas%6.2832,p.vit<.15?0:clamp(p.vit*.42,.18,.62));p.m.setMatrixAt(p.i,T(p.x,ground(p.x,p.z)+(Math.abs(p.lat)<w?.16:.08)-(p.vit>.15?Math.abs(Math.sin(p.pas))*.018:0),p.z,0,p.a,0,(p.t===0?1.03:p.t===1?1:.97)*(.94+(p.ph%1)*.1)))}
-  update(dt,x,z,t,bike,first){const o=O;
+    const a=p.vit>.25&&l>1e-4?Math.atan2(tx,tz):p.stand?Math.atan2(-O.dz*p.side,O.dx*p.side):p.a;p.a+=Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a))*Math.min(1,dt*5);const gr=(p.t===0?1.03:p.t===1?1:.95)*(.94+(p.ph%1)*.1);p.co=p.vit>2.1?Math.min(1,(p.co||0)+dt*5):p.vit<1.9?Math.max(0,(p.co||0)-dt*5):p.co||0;p.pas=(p.pas+6.2832*pas/(foulee(p.vit,p.co)*gr))%6.2832;
+    // la pose : pres du joueur a chaque image, plus loin de temps en temps
+    const di=Math.hypot(p.x-x,p.z-z);p.tps=(p.tps||p.ph)+dt;if(di<45||((this.img|0)+p.i)%3===0){allure(Po,p.pas,p.vit<.12?0:p.vit,p.co,p.tps,.75+(p.ph%1)*.5);Po.t=p.pas;if(p.t===3){const b=Po.b[1];b[0]=0;b[1]=1.5;b[2]=2.1;b[3]=1.6;Po.dosz*=.4;Po.tetey*=.3}ecrire(p.m.lig+p.i,Po)}
+    p.m.setMatrixAt(p.i,T(p.x,ground(p.x,p.z)+(Math.abs(p.lat)<w?.16:.08)+.03,p.z,0,p.a,0,gr))}
+  update(dt,x,z,t,bike,first){const o=O;this.img=(this.img|0)+1;
     for(const c of this.cars){if(!c.R||Math.hypot(c.x-x,c.z-z)>260&&c.x<1e5){if(c.R||first||this.r()<.03)this.spawn(c,x,z,240,first)}
       if(!c.R){c.x=1e6;c.z=1e6;continue}
       let lim=c.top*(c.R.c===0?1.25:.8);at(c.R,c.s,o);const fx=o.dx*c.dir,fz=o.dz*c.dir;const see=(X,Z,k,lg=1.7)=>{const ex=X-c.x,ez=Z-c.z,f=ex*fx+ez*fz,l=Math.abs(ex*fz-ez*fx);if(f>0&&f<k&&l<lg)lim=Math.min(lim,Math.max(0,(f-c.hz-2.1)*1.1))};
@@ -170,6 +174,6 @@ export class Traffic{
       if(c.x>1e5||Math.hypot(tx-c.x,tz-c.z)>14){c.x=tx;c.z=tz;c.a=ta}const k=1-Math.exp(-5*dt);c.x+=(tx-c.x)*k;c.z+=(tz-c.z)*k;c.a+=Math.atan2(Math.sin(ta-c.a),Math.cos(ta-c.a))*k}
     flotte.trace(x,z,this.cars);
     for(const p of this.ppl)this.passant(p,dt,x,z,bike,first);
-    for(const m of this.mp){m.instanceMatrix.needsUpdate=true;m.pas.needsUpdate=true}}
+    for(const m of this.mp)m.instanceMatrix.needsUpdate=true}
 }
-const O={};
+const O={},Po=vide();

@@ -1,6 +1,8 @@
 // Les vehicules : silhouettes inspirees des modeles les plus vus aux Comores, sans nom ni logo de marque.
 // Carrosserie « tendue » sur des sections (comme une coque de bateau) : nez et coins ronds, vraies ailes, vitres decoupees.
 // Repere : z vers l'avant, x vers la gauche, y vers le haut, sol a y=0.
+import {joueur,personne} from './corps.js';
+import {assis,vide,HA} from './allure.js';
 import * as THREE from 'three';
 import {clamp,lerp} from './util.js';
 import {Kit,T,M} from './modeles.js';
@@ -102,36 +104,37 @@ function roue(K,x,z,r,l,type,s){K.piece(Cy(r,r,l,20),PNEU,T(x,r,z,0,0,P2));const
 
 // ================= deux-roues vus de l'exterieur, avec leur conducteur (sans visage)
 const tige=(K,a,b,r,col,code=.99,r2=r,n=8)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length();const m=new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()),new THREE.Vector3(1,1,1));return K.piece(Cy(r2,r,l,n),col,m,code)};
-const os=(K,a,b,r,col)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length();return K.piece(new THREE.CapsuleGeometry(r,l,4,9),col,new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()),new THREE.Vector3(1,1,1)))};
-const PEAU='#7a5038',CHEM='#f1ede2',JEAN='#2b3a55';
-function buste(K,hanche,epaule,mains,casque){os(K,hanche,[0,epaule[1]-.05,epaule[2]],.135,CHEM);os(K,[-.13,epaule[1],epaule[2]],[.13,epaule[1],epaule[2]],.075,CHEM);
-  for(const s of[1,-1]){const E=[s*.19,epaule[1],epaule[2]],m=[s*mains[0],mains[1],mains[2]],c=[s*(mains[0]+.05),(E[1]+m[1])/2-.09,(E[2]+m[2])/2-.03];os(K,E,c,.052,CHEM);os(K,c,m,.036,PEAU);K.piece(Sp(.045,8,6),PEAU,T(...m))}
-  const y=epaule[1]+.26,z=epaule[2]+.05;tige(K,[0,epaule[1],epaule[2]],[0,y-.05,z],.05,PEAU);K.piece(Sp(.102,14,11),PEAU,T(0,y,z,0,0,0,[.86,1.14,.98]));
-  if(casque){K.piece(Sp(.145,16,12,0,7,0,1.95),'#1f7a4d',T(0,y+.02,z-.005,-.12),M.peinture);K.piece(Sp(.147,14,6,P2-1,2,1.05,.6),VI,T(0,y+.02,z-.005),M.verre)}else K.piece(Sp(.108,12,8,0,7,0,1.45),'#15100d',T(0,y+.015,z-.02,-.18,0,0,[.9,1.12,1.02]))}
+const os=(K,a,b,r,col)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length();return K.piece(new THREE.CapsuleGeometry(r,l,4,9),col,new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()),new THREE.Vector3(1,1,1)))},JEAN='#2b3a55';
+// le conducteur : le meme corps que le joueur a pied, les mains au guidon et les pieds sur les pedales
+function pilote(mats,casque,bassin,reglage){const m=personne(joueur(casque),mats.gens,mats.gensOmbre),o=vide();m.position.set(0,bassin[0]-HA,bassin[1]);const R=(x,y,z)=>[x,y-bassin[0],z-bassin[1]];return{m,poser(a,st=0){assis(o,reglage(R,a,st));m.poser(o)}}}
+// poignee qui tourne avec le guidon : axe en z0
+const poignee=(s,x,y,z,z0,st)=>[s*x*Math.cos(st)+(z-z0)*Math.sin(st),y,z0+(z-z0)*Math.cos(st)-s*x*Math.sin(st)];
 function roueFil(r,ep,col,n=16,jante=CH){const F=new Kit;F.piece(new THREE.TorusGeometry(r-ep,ep,8,30),col,T(0,0,0,0,P2));F.piece(new THREE.TorusGeometry(r-ep*2.1,ep*.45,6,30),jante,T(0,0,0,0,P2),M.chrome);for(let i=0;i<n;i++)F.piece(Bx(.004,(r-ep*2)*2,.004),CH,T(0,0,0,i*Math.PI/n),M.chrome);F.piece(Cy(.03,.03,.09,8),CH,T(0,0,0,0,0,P2),M.chrome);return F}
 // renvoie un groupe : corps, guidon qui tourne, roues qui tournent, jambes du cycliste
-export function veloExt(mat,pilote=true){const g=new THREE.Group(),me=K=>{const m=new THREE.Mesh(K.geo(),mat);m.castShadow=true;return m},r=.335,zr=-.52,zf=.58,G='#1f7a4d',K=new Kit;
+export function veloExt(mat,mats=null){const g=new THREE.Group(),me=K=>{const m=new THREE.Mesh(K.geo(),mat);m.castShadow=true;return m},r=.335,zr=-.52,zf=.58,G='#1f7a4d',K=new Kit;
   const pm=[0,.3,-.06],sel=[0,.86,-.24],dir=[0,.82,.36],dirb=[0,.68,.41];tige(K,pm,sel,.017,G,M.peinture);tige(K,[0,.78,-.21],dir,.017,G,M.peinture);tige(K,pm,dirb,.02,G,M.peinture);for(const s of[1,-1]){tige(K,pm,[s*.05,r,zr],.01,G,M.peinture);tige(K,[0,.76,-.2],[s*.05,r,zr],.009,G,M.peinture)}
   K.piece(Bx(.15,.05,.25),N,T(0,.9,-.26));K.piece(Bx(.13,.015,.36),CH,T(0,.74,-.55),M.chrome);for(const s of[1,-1])tige(K,[s*.06,.74,-.66],[s*.05,r,zr],.007,CH,M.chrome);K.piece(Cy(.095,.095,.012,18),CH,T(-.05,.3,-.06,0,0,P2),M.chrome);
   K.piece(new THREE.TorusGeometry(r+.03,.012,4,14,2.2),G,T(0,r,zr,0,P2,0).multiply(T(0,0,0,0,0,.6)),M.peinture);
-  if(pilote)buste(K,[0,.98,-.24],[0,1.42,.02],[.3,1.02,.42],false);g.add(me(K));
+  g.add(me(K));
   const bar=new THREE.Group(),A=new Kit;bar.position.set(0,0,.36);const q=(x,y,z)=>[x,y,z-.36];tige(A,q(0,.66,.415),q(0,1.0,.33),.016,CH,M.chrome);for(const s of[1,-1]){tige(A,q(s*.045,.67,.415),q(s*.05,r,zf),.012,G,M.peinture);tige(A,q(0,1.0,.33),q(s*.22,1.03,.36),.012,CH,M.chrome);tige(A,q(s*.22,1.03,.36),q(s*.32,1.01,.24),.014,N)}
   A.piece(Bx(.32,.2,.22),'#8a5a34',T(0,.86,.2));A.piece(Bx(.29,.02,.19),'#5d3a20',T(0,.955,.2));for(let i=0;i<4;i++)A.piece(new THREE.IcosahedronGeometry(.06,1),i%2?'#d98a2b':'#c9a63a',T(-.09+i*.06,.97,.17+i%2*.06));bar.add(me(A));
   const wf=me(roueFil(r,.02,PNEU)),wr=me(roueFil(r,.02,PNEU));wf.position.set(0,r,zf-.36);bar.add(wf);wr.position.set(0,r,zr);g.add(bar,wr);
-  // jambes : cuisse et mollet, articules a chaque image
-  const jambe=(l,ep,col,pied)=>{const J=new Kit;J.piece(new THREE.CapsuleGeometry(ep,l-.04,4,9),col,T(0,-l/2,0));if(pied)J.piece(Bx(.085,.06,.24),'#d9d6cf',T(0,-l-.01,.05));return me(J)};const jb=[];if(pilote)for(const s of[1,-1]){const c=jambe(.45,.075,JEAN),m=jambe(.44,.055,JEAN,1),pd=new Kit;pd.piece(Bx(.09,.02,.08),N,null);const p=me(pd);g.add(c,m,p);jb.push({s,c,m,p})}
-  g.userData={bar,wf,wr,pivot:zr,pied(a){for(const j of jb){const t=a+(j.s>0?0:Math.PI),py=.3+Math.cos(t)*.165,pz=-.06+Math.sin(t)*.165,hx=j.s*.1,hy=.97,hz=-.24,ty=py+.09,tz=pz-.03,dy=ty-hy,dz=tz-hz,d=Math.min(.885,Math.hypot(dy,dz)),b=Math.atan2(dz,-dy),k=Math.acos(clamp((.45*.45+d*d-.44*.44)/(2*.45*d),-1,1)),u=b+k;j.c.position.set(hx,hy,hz);j.c.rotation.set(-u,0,0);const gy=hy-Math.cos(u)*.45,gz=hz+Math.sin(u)*.45;j.m.position.set(hx,gy,gz);j.m.rotation.set(-Math.atan2(tz-gz,gy-ty),0,0);j.p.position.set(j.s*.1,py,pz)}}};return g}
-export function motoExt(mat,pilote=true){const g=new THREE.Group(),me=K=>{const m=new THREE.Mesh(K.geo(),mat);m.castShadow=true;return m},r=.3,zr=-.6,zf=.68,R='#b3221d',K=new Kit;
+  // les pedales tournent, le cycliste suit : cheville un peu tendue en bas du tour
+  const pd=[1,-1].map(q=>{const k=new Kit;k.piece(Bx(.09,.02,.08),N,null);const p=me(k);p.position.x=q*.1;g.add(p);return p});
+  const P=mats&&pilote(mats,false,[.965,-.235],(R,a,st)=>({dos:.52+Math.sin(a*2)*.008,tete:-.36,liste:Math.sin(a)*.03,coude:.35,pieds:[1,-1].map((q,i)=>{const t=a+(i?Math.PI:0),y=.3+Math.cos(t)*.165,z=-.06+Math.sin(t)*.165,f=-.16+.14*Math.cos(t)*1-.1*Math.sin(t);return[q*.1,...R(0,y+.1+.02*Math.max(0,-f),z-.095).slice(1),f]}),mains:[1,-1].map(q=>R(...poignee(q,.285,1.035,.28,.36,st)))}));if(P)g.add(P.m);
+  g.userData={bar,wf,wr,pivot:zr,pied(a,st=0){pd.forEach((p,i)=>{const t=a+(i?Math.PI:0);p.position.y=.3+Math.cos(t)*.165;p.position.z=-.06+Math.sin(t)*.165});if(P)P.poser(a,st)}};g.userData.pied(0);return g}
+export function motoExt(mat,mats=null){const g=new THREE.Group(),me=K=>{const m=new THREE.Mesh(K.geo(),mat);m.castShadow=true;return m},r=.3,zr=-.6,zf=.68,R='#b3221d',K=new Kit;
   tige(K,[0,.42,-.1],[0,.82,.4],.03,N);tige(K,[0,.42,-.1],[0,.74,-.35],.026,N);tige(K,[0,.72,-.7],[0,.76,.2],.024,N);for(const s of[1,-1]){tige(K,[s*.09,.38,-.1],[s*.09,r,zr],.022,NG);tige(K,[s*.12,.72,-.52],[s*.11,r+.03,zr],.02,CH,M.chrome);tige(K,[s*.12,.62,-.54],[s*.115,.4,-.585],.035,N)}
   K.piece(Bx(.24,.24,.3),'#5d6064',T(0,.42,.05),M.chrome);K.piece(Cy(.085,.085,.24,12),'#6d7074',T(0,.62,.12,.35),M.chrome);for(let i=0;i<5;i++)K.piece(Cy(.1,.1,.012,12),'#3b3d40',T(0,.55+i*.034,.1+i*.012,.35));K.piece(Cy(.1,.1,.28,14),'#4b4e52',T(0,.38,-.04,0,0,P2),M.chrome);
   tige(K,[-.1,.52,.22],[-.13,.3,.18],.022,CH,M.chrome);tige(K,[-.13,.3,.18],[-.15,.32,-.35],.024,CH,M.chrome);tige(K,[-.15,.32,-.35],[-.17,.42,-.95],.042,CH,M.chrome,.05);
   K.piece(Sp(1,16,12),R,T(0,.86,.2,.12,0,0,[.155,.14,.29]),M.peinture);K.piece(Bx(.02,.05,.3),'#f3ead2',T(.15,.86,.2,.12));K.piece(Bx(.02,.05,.3),'#f3ead2',T(-.15,.86,.2,.12));K.piece(Cy(.03,.03,.02,10),CH,T(0,1.0,.2),M.chrome);
   K.piece(new THREE.CapsuleGeometry(.12,.52,5,12),N,T(0,.8,-.42,P2-.05,0,0,[1,1,.55]));for(const s of[1,-1])K.piece(Bx(.03,.17,.26),R,T(s*.12,.66,-.28,0,0,s*.1),M.peinture);
   K.piece(new THREE.TorusGeometry(r+.05,.05,5,14,1.9),R,T(0,r,zr,0,P2,0).multiply(T(0,0,0,0,0,.75)),M.peinture);K.piece(Bx(.12,.07,.05),'#c1170f',T(0,.72,-.83),M.feu);K.piece(Bx(.18,.13,.012),'#f0c93a',T(0,.56,-.9,.3));
-  if(pilote){buste(K,[0,.95,-.3],[0,1.42,-.08],[.33,1.06,.3],true);for(const s of[1,-1]){os(K,[s*.1,.9,-.28],[s*.19,.74,.12],.075,JEAN);os(K,[s*.19,.74,.12],[s*.17,.4,-.06],.056,JEAN);K.piece(Bx(.09,.07,.26),'#3a2a1e',T(s*.17,.34,-.02))}}
+  for(const q of[1,-1])K.piece(Cy(.016,.016,.12,8),N,T(q*.17,.335,.0,0,0,P2));
+  const P=mats&&pilote(mats,true,[.93,-.27],(R,a,st)=>({dos:.36,tete:-.26,coude:.45,pieds:[1,-1].map(q=>[q*.17,...R(0,.435,-.07).slice(1),-.03]),mains:[1,-1].map(q=>R(...poignee(q,.33,1.07,.31,.44,st)))}));if(P){g.add(P.m);P.poser(0)}
   g.add(me(K));const bar=new THREE.Group(),A=new Kit;bar.position.set(0,0,.44);const q=(x,y,z)=>[x,y,z-.44];for(const s of[1,-1]){tige(A,q(s*.085,.98,.4),q(s*.085,r,zf),.022,CH,M.chrome);tige(A,q(0,1.0,.38),q(s*.2,1.06,.36),.013,CH,M.chrome);tige(A,q(s*.2,1.06,.36),q(s*.38,1.04,.28),.017,N);tige(A,q(s*.2,1.06,.36),q(s*.27,1.24,.36),.006,N);A.piece(Sp(.06,10,7),N,T(s*.29,1.27,-.08,0,0,0,[1.1,.75,.4]));A.piece(Cy(.03,.03,.04,8),'#e08a1e',T(s*.17,.9,.0,P2))}
   A.piece(Cy(.095,.075,.12,16),N,T(0,.92,.05,P2));A.piece(Cy(.085,.085,.02,16),'#fff4d6',T(0,.92,.115,P2),M.phare);A.piece(new THREE.TorusGeometry(r+.05,.045,5,12,1.5),R,T(0,r,zf-.44,0,P2,0).multiply(T(0,0,0,0,0,1.0)),M.peinture);bar.add(me(A));
-  const wf=me(roueFil(r,.042,PNEU,5)),wr=me(roueFil(r,.052,PNEU,5));wf.position.set(0,r,zf-.44);bar.add(wf);wr.position.set(0,r,zr);g.add(bar,wr);g.userData={bar,wf,wr,pivot:zr};return g}
+  const wf=me(roueFil(r,.042,PNEU,5)),wr=me(roueFil(r,.052,PNEU,5));wf.position.set(0,r,zf-.44);bar.add(wf);wr.position.set(0,r,zr);g.add(bar,wr);g.userData={bar,wf,wr,pivot:zr,pied(a,st){if(P)P.poser(a,st)}};return g}
 
 // ================= vus de la place du conducteur
 const mainSur=(K,m,s,sk='#8d6247')=>{const A=(q,c,n)=>K.add(q,c,m.clone().multiply(n));A(Sp(.045,12,9),sk,T(0,.014,-.028,0,0,0,[.92,.62,1.12]));for(let i=0;i<4;i++)A(new THREE.CapsuleGeometry(.0115,.034,3,7),sk,T(s*.02,.004,-.062+i*.023,0,0,s*.55));A(new THREE.CapsuleGeometry(.0125,.036,3,7),sk,T(-s*.022,.004,.012,P2,-s*.4,0))};
