@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {decouper} from './quai.js';
 import {MORONI} from './regions.js';
 import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,inPoly,Hash,lerp} from './util.js';
+import {HABITS_FN,HABITS_MAIN,bruitTissu} from './habits.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
 import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
 import {FX_GLSL,commun} from './fx.js';
@@ -129,13 +130,14 @@ else{float gt=(texture2D(uN,vP.xz*2.3).r+texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.
 diffuseColor.rgb*=c;`;
 // objets, voitures, gens : le code de matiere est dans uv.x (voir modeles.js)
 function objets(STD,gens){const m0=STD?new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:1}):new THREE.MeshLambertMaterial({vertexColors:true}),m=m0;m.customProgramCacheKey=()=>'objets'+STD+gens;
-  m.onBeforeCompile=s=>{if(gens)s.uniforms.uPose=uPose;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?POSE_GLSL:'')).replace('#include <beginnormal_vertex>','vec3 objectNormal=normal;vK=uv;vL0=position;vec3 pM=position;'+(gens?'articuler(pM,objectNormal);':'')).replace('#include <begin_vertex>','vec3 transformed=pM;').replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(min(color.r,min(color.g,color.b))<.95&&(uv.x>-3.5||uv.x<-4.5))vColor=color;\n#endif'); // la couleur choisie ne teinte que la carrosserie et les tissus clairs
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;').replace('#include <color_fragment>',`float k=floor(vK.x+.5);float fR=.88,fM=0.;
+  m.onBeforeCompile=s=>{if(gens){s.uniforms.uPose=uPose;s.uniforms.uVn=bruitTissu()}s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?'varying vec2 vB;'+POSE_GLSL:'')).replace('#include <beginnormal_vertex>','vec3 objectNormal=normal;vK=uv;vL0=position;vec3 pM=position;'+(gens?'vB=vec2(aB.x,iP);articuler(pM,objectNormal);':'')).replace('#include <begin_vertex>','vec3 transformed=pM;').replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(min(color.r,min(color.g,color.b))<.95&&(uv.x>-3.5||uv.x<-4.5))vColor=color;\n#endif'); // la couleur choisie ne teinte que la carrosserie et les tissus clairs
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?'varying vec2 vB;'+HABITS_FN:'')).replace('#include <color_fragment>',`float k=floor(vK.x+.5);float fR=.88,fM=0.;${gens?HABITS_MAIN:''}
 if(k>-6.5&&k<-5.5){ // tissu a motifs : bandes, rosaces, points, dans la couleur du vetement
   vec2 q=vec2(atan(vL0.x,vL0.z)*1.59,vL0.y*5.5);vec2 g=fract(q)-.5;float r=length(g),a=atan(g.y,g.x);float mo=smoothstep(.05,.0,abs(r-.27-.07*cos(a*6.)))+smoothstep(.11,.07,r);float bd=smoothstep(.42,.46,abs(fract(vL0.y*1.4)-.5));
   vec3 cl=vColor;float lu=dot(cl,vec3(.33));vec3 op=mix(vec3(.93,.88,.74),cl.gbr*.5,step(.45,lu));diffuseColor.rgb*=mix(cl,op,clamp(mo*.8+bd,0.,1.));}
 else{diffuseColor.rgb*=vColor;if(k<-3.5&&k>-4.5){fR=.28;fM=.12;diffuseColor.rgb*=mix(vec3(.72,.66,.58),vec3(1.),smoothstep(.25,.75,vL0.y+hash2(floor(vL0.zy*9.))*.12));}else if(k<-4.5&&k>-5.5){fR=.06;fM=.2;}else if(k<-2.5&&k>-3.5){fR=.3;fM=.85;}}`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(1.,mix(fR,fR*.45,uMouille),uFxMat);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=fM*uFxMat;');
+    if(gens)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=bumpN(-vViewPosition,normal,hH,uFxRelief);');
     commun(s,null,{emis:'if(k<-6.5)totalEmissiveRadiance+=(k<-8.5?vec3(7.,6.,4.4):k<-7.5?vec3(3.2,.16,.08):vec3(8.,5.2,2.6))*uNuit;'})};
   return m}
 class Buf{constructor(){this.p=[];this.n=[];this.c=[];this.u=[];this.s=[];this.i=[]}
