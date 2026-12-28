@@ -1,4 +1,4 @@
-// Modeles de la rue : voitures, passants, boutre, lampadaire. Tout est fait en code.
+// Modeles de la rue : passants, boutre, lampadaire (les vehicules sont dans vehicules.js). Tout est fait en code.
 // Chaque sommet porte un code dans uv : uv.x = matiere (voir M), uv.y = 10 + membre qui bouge (voir la marche dans city.js).
 import * as THREE from 'three';
 import {clamp,lerp} from './util.js';
@@ -10,34 +10,6 @@ export class Kit{constructor(){this.p=[];this.n=[];this.c=[];this.u=[]}
   geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));return g}}
 export const T=(x,y,z,rx=0,ry=0,rz=0,s=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),Array.isArray(s)?new THREE.Vector3(...s):new THREE.Vector3(s,s,s));
 const Bx=(a,b,c)=>new THREE.BoxGeometry(a,b,c),Cy=(a,b,h,n=6)=>new THREE.CylinderGeometry(a,b,h,n,1),Sp=(r,a=10,b=8,...k)=>new THREE.SphereGeometry(r,a,b,...k);
-
-// ================= voitures : un profil de cote decoupe dans la tole, puis une cabine vitree plus etroite
-// pts : profil [z, y] de l'arriere vers l'avant ; roues : position z des essieux
-function tole(pts,larg,roues,rr,bev=.05){const s=new THREE.Shape();s.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)s.lineTo(...pts[i]);
-  const y0=pts[0][1];for(const z of[...roues].sort((a,b)=>b-a)){s.lineTo(z+rr,y0);s.absarc(z,y0-.02,rr,0,Math.PI,false);s.lineTo(z-rr,y0)}s.closePath();
-  const g=new THREE.ExtrudeGeometry(s,{depth:larg-bev*2,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelOffset:-bev,bevelSegments:2,curveSegments:7});g.rotateY(-Math.PI/2);g.translate(larg/2-bev,0,0);return g}
-function pincer(g,y0,y1,k,kz=1){const P=g.attributes.position;for(let i=0;i<P.count;i++){const t=clamp((P.getY(i)-y0)/(y1-y0),0,1);P.setX(i,P.getX(i)*lerp(1,k,t))}g.computeVertexNormals();return g}
-function roue(K,x,z,r,l=.2){K.piece(Cy(r,r,l,16),'#19191a',T(x,r,z,0,0,Math.PI/2));K.piece(Cy(r*.62,r*.62,l+.015,12),'#a9abad',T(x,r,z,0,0,Math.PI/2),M.chrome);K.piece(Cy(r*.2,r*.2,l+.04,8),'#55585b',T(x,r,z,0,0,Math.PI/2))}
-export function voiture(type){const K=new Kit,B='#ffffff',D='#15191d',N='#26282b',C='#c4c8cb';
-  const o={ // L : arriere -> avant
-    berline:{w:1.66,r:.31,ax:[-1.27,1.27],bas:[[-2.05,.34],[-2.1,.62],[-2.04,.9],[-1.2,.95],[.72,.93],[1.7,.84],[2.03,.7],[2.08,.5],[2.02,.34]],cab:[[-1.55,.92],[-.95,1.4],[.28,1.42],[.98,.92]],kp:.8},
-    citadine:{w:1.55,r:.29,ax:[-1.12,1.15],bas:[[-1.72,.33],[-1.78,.6],[-1.72,.94],[-.6,.96],[.7,.95],[1.45,.87],[1.72,.72],[1.76,.5],[1.7,.33]],cab:[[-1.7,.93],[-1.42,1.46],[.2,1.48],[.82,.93]],kp:.83},
-    minibus:{w:1.72,r:.32,ax:[-1.35,1.45],bas:[[-2.2,.36],[-2.24,.7],[-2.2,1.12],[1.55,1.12],[1.98,1.05],[2.16,.8],[2.18,.55],[2.12,.36]],cab:[[-2.2,1.1],[-2.12,1.93],[.98,1.95],[1.3,1.86],[1.92,1.1]],kp:.87},
-    pickup:{w:1.74,r:.37,ax:[-1.4,1.42],bas:[[-2.35,.46],[-2.38,1.06],[-.5,1.08],[-.48,1.05],[.95,1.06],[2.1,.98],[2.3,.82],[2.32,.6],[2.26,.46]],cab:[[-.52,1.04],[-.42,1.66],[.42,1.68],[1.08,1.04]],kp:.82}}[type];
-  K.piece(tole(o.bas,o.w,o.ax,o.r+.07),B,null,M.peinture);
-  // cabine : verre sombre, puis toit et montants dans la couleur de la caisse
-  const c=o.cab,y0=c[0][1],yt=Math.max(...c.map(p=>p[1])),cw=o.w-.12;K.piece(pincer(tole(c,cw,[],0,.03),y0,yt,o.kp),D,null,M.verre);
-  const t=c.slice(1,-1),z0=t[0][0],z1=t[t.length-1][0];const toit=new THREE.BoxGeometry(cw*o.kp+.02,.05,z1-z0+.1,1,1,1);K.piece(toit,B,T(0,yt+.012,(z0+z1)/2),M.peinture);
-  const mont=(a,b,e)=>{for(const s of[-1,1]){const x0=s*(cw/2+.004),x1=s*(cw*o.kp/2+.006),l=Math.hypot(b[0]-a[0],b[1]-a[1],x1-x0),g=Bx(.035,l,e),m=new THREE.Matrix4().lookAt(new THREE.Vector3(),new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0));const d=new THREE.Vector3(x1-x0,b[1]-a[1],b[0]-a[0]).normalize(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d);m.compose(new THREE.Vector3((x0+x1)/2,(a[1]+b[1])/2,(a[0]+b[0])/2),q,new THREE.Vector3(1,1,1));K.piece(g,B,m,M.peinture)}};
-  const hautA=c[1],avB=c[c.length-1],avH=c[c.length-2];mont(c[0],hautA,.09);mont(avB,avH,.07);const zm=(z0+z1)/2-.05;mont([zm,y0],[zm,yt],.08);if(type==='minibus'){mont([zm-1,y0],[zm-1,yt],.07);mont([zm+.95,y0],[zm+.95,yt],.07)}
-  if(type==='pickup'){K.piece(Bx(o.w-.26,.02,1.68),N,T(0,1.085,-1.42));for(const s of[-1,1])K.piece(Bx(.05,.05,1.75),C,T(s*(o.w/2-.1),1.14,-1.42),M.chrome)}
-  if(type==='minibus'){K.piece(Bx(1.2,.05,2.2),'#7d8083',T(0,yt+.09,-.7));for(const z of[-1.7,-.7,.3])K.piece(Bx(1.3,.04,.05),C,T(0,yt+.13,z),M.chrome)} // galerie
-  const av=Math.max(...o.bas.map(p=>p[0])),ar=Math.min(...o.bas.map(p=>p[0])),hy=o.bas[0][1]+.33;
-  for(const s of[-1,1]){K.piece(Cy(.095,.095,.05,12),'#fff4d6',T(s*(o.w/2-.24),hy+.03,av-.02,Math.PI/2),M.phare);K.piece(Cy(.115,.115,.03,12),C,T(s*(o.w/2-.24),hy+.03,av-.03,Math.PI/2),M.chrome);K.piece(Bx(.12,.22,.04),'#c1170f',T(s*(o.w/2-.13),hy+.12,ar+.02),M.feu);
-    K.piece(Bx(.16,.1,.07),N,T(s*(o.w/2+.06),y0+.1,avB[0]-.14));K.piece(Bx(.02,.03,.16),C,T(s*(o.w/2+.004),y0-.13,-.12),M.chrome);K.piece(Bx(.012,.42,.012),'#3a3d40',T(s*(o.w/2+.001),y0-.26,.42));for(const z of o.ax)roue(K,s*(o.w/2-.12),z,o.r)}
-  K.piece(Bx(o.w-.5,.13,.04),N,T(0,hy+.02,av-.005));K.piece(Bx(o.w+.03,.13,.14),type==='berline'?C:N,T(0,o.bas[0][1]+.06,av-.01),type==='berline'?M.chrome:.99);K.piece(Bx(o.w+.03,.13,.14),type==='berline'?C:N,T(0,o.bas[0][1]+.06,ar+.01),type==='berline'?M.chrome:.99);
-  K.piece(Bx(.46,.1,.02),'#f4f4ee',T(0,o.bas[0][1]+.09,av+.065));K.piece(Bx(.46,.1,.02),'#f0c93a',T(0,o.bas[0][1]+.09,ar-.065));K.piece(Bx(o.w-.3,.12,av-ar-.6),'#0d0d0e',T(0,o.bas[0][1]-.04,0));
-  return K.geo()}
 
 // ================= passants : corps articules, sans visage (visage laisse vide exprès)
 // membres : 1/2 cuisses, 5/6 mollets, 3/4 bras, 7 bas de robe

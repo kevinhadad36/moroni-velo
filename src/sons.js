@@ -1,0 +1,50 @@
+// Le boucan de tous les jours : klaxons, moteurs, coqs, chevres, marteaux, marche, oiseaux.
+// Tout est fabrique par le code (bruits filtres), rien n'est telecharge, aucune musique. Volume volontairement bas.
+import {clamp,lerp,ground,occAt} from './util.js';
+import {roads} from './city.js';
+export function initSons({snd,S,traffic,stalls,heure,nuit}){
+  let c=null,sortie,bruit,mot,autos,marche,t=0,prochain={coq:6,chevre:14,marteau:9,oiseau:3,klaxon:8,chien:20},cache={n:0,t:0};const r=Math.random;
+  const volume=.5; // reglage general du boucan
+  function preparer(){if(c||!snd.c)return!!c;c=snd.c;sortie=c.createGain();sortie.gain.value=0;const lim=c.createDynamicsCompressor();lim.threshold.value=-18;sortie.connect(lim).connect(c.destination);
+    bruit=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=bruit.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=r()*2-1;
+    const boucle=()=>{const s=c.createBufferSource();s.buffer=bruit;s.loop=true;s.start(0,r()*2);return s};
+    // un moteur : des explosions (dent de scie grave) et du souffle
+    const moteur=(f,q)=>{const o=c.createOscillator(),o2=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain(),n=boucle(),nf=c.createBiquadFilter(),ng=c.createGain(),p=c.createStereoPanner();o.type='sawtooth';o2.type='square';lp.type='lowpass';lp.frequency.value=f;lp.Q.value=q;nf.type='bandpass';nf.frequency.value=f*1.6;nf.Q.value=.6;ng.gain.value=.5;g.gain.value=0;o.connect(lp);o2.connect(lp);lp.connect(g);n.connect(nf).connect(ng).connect(g);g.connect(p).connect(sortie);o.start();o2.start();return{o:o.frequency,o2:o2.frequency,lp:lp.frequency,g:g.gain,p:p.pan}};
+    mot=moteur(420,1.2);autos=[moteur(260,.7),moteur(260,.7),moteur(260,.7)];
+    // la rumeur du marche : trois « voix » de souffle qui montent et descendent
+    marche=[430,820,1350].map(f=>{const n=boucle(),b=c.createBiquadFilter(),g=c.createGain();b.type='bandpass';b.frequency.value=f;b.Q.value=2.2;g.gain.value=0;n.connect(b).connect(g).connect(sortie);return{g:g.gain,f,x:r()*9}});return true}
+  // place un son : volume selon la distance, gauche ou droite selon la direction du regard
+  const place=(x,z,portee)=>{const dx=x-S.x,dz=z-S.z,d=Math.hypot(dx,dz)||1,a=S.a+S.lx;return{v:clamp(1/(1+(d/portee)**2),0,1),p:clamp(-(dx*Math.cos(a)-dz*Math.sin(a))/d,-1,1)*.8,d}};
+  const voie=(pos,g)=>{const G=c.createGain(),p=c.createStereoPanner();G.gain.value=g*pos.v;p.pan.value=pos.p;G.connect(p).connect(sortie);return G};
+  const env=(g,t0,pts)=>{g.setValueAtTime(.0001,t0);for(const[dt,v]of pts)g.linearRampToValueAtTime(Math.max(.0001,v),t0+dt)};
+  function klaxon(x,z,type=0,coups=1,force=1){if(!preparer())return;const out=voie(place(x,z,26),.13*force),F=[[415,520],[350,440],[610,735],[300,372]][type%4];let t0=c.currentTime+.01;for(let k=0;k<coups;k++){const D=coups>1?.11+r()*.05:.24+r()*.25;for(const f of F){const o=c.createOscillator(),b=c.createBiquadFilter(),g=c.createGain();o.type='sawtooth';o.frequency.value=f;b.type='bandpass';b.frequency.value=1500;b.Q.value=.7;env(g.gain,t0,[[.012,.55],[D-.03,.5],[D,.0001]]);o.connect(b).connect(g).connect(out);o.start(t0);o.stop(t0+D+.02)}t0+=D+.09}}
+  function sonnette(){if(!preparer())return;const out=voie({v:1,p:0},.1);for(const d of[0,.13]){const t0=c.currentTime+.01+d;for(const[f,a]of[[2350,.6],[3520,.35],[5230,.18]]){const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(a,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.55);o.connect(g).connect(out);o.start(t0);o.stop(t0+.6)}}}
+  // un cri : une note qui glisse, passee dans deux « formants » (bouche)
+  function cri(x,z,portee,g,notes,F,trem=0){const out=voie(place(x,z,portee),g),t0=c.currentTime+.02,D=notes[notes.length-1][0],o=c.createOscillator(),a=c.createGain();o.type='sawtooth';o.frequency.setValueAtTime(notes[0][1],t0);env(a.gain,t0,notes.map(n=>[Math.max(.01,n[0]),n[2]]));for(const n of notes)o.frequency.linearRampToValueAtTime(n[1],t0+Math.max(.01,n[0]));
+    if(trem){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=trem;lg.gain.value=notes[0][1]*.07;l.connect(lg).connect(o.frequency);l.start(t0);l.stop(t0+D)}for(const f of F){const b=c.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=4;o.connect(b).connect(a)}a.connect(out);o.start(t0);o.stop(t0+D+.05)}
+  const coq=(x,z)=>cri(x,z,60,.16,[[0,480,0],[.05,560,.7],[.17,600,.6],[.2,650,.1],[.26,760,.8],[.42,800,.7],[.46,700,.15],[.52,900,1],[.85,980,.95],[1.35,700,.5],[1.6,480,0]],[1100,2300]);
+  const chevre=(x,z)=>cri(x,z,34,.13,[[0,360,0],[.06,400,.9],[.5,385,.8],[.8,330,0]],[750,1700],9+r()*3);
+  const chien=(x,z)=>{for(let k=0,n=2+(r()*3|0);k<n;k++)setTimeout(()=>{if(c)cri(x,z,55,.12,[[0,300,0],[.03,480,1],[.1,330,.6],[.16,210,0]],[620,1300])},k*(330+r()*120))};
+  function marteau(x,z){const out=voie(place(x,z,40),.1),f0=900+r()*700,n=3+(r()*5|0),p=.36+r()*.2;for(let k=0;k<n;k++){const t0=c.currentTime+.02+k*p+r()*.03;for(const[m,a]of[[1,.5],[2.76,.3],[5.4,.16]]){const o=c.createOscillator(),g=c.createGain();o.frequency.value=f0*m;g.gain.setValueAtTime(a*(.7+r()*.3),t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.11);o.connect(g).connect(out);o.start(t0);o.stop(t0+.13)}}}
+  function oiseau(x,z){const out=voie(place(x,z,30),.035),f=2600+r()*1600;for(let k=0,n=2+(r()*5|0);k<n;k++){const t0=c.currentTime+.02+k*(.11+r()*.05),o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(f*(1.15+r()*.35),t0+.05);env(g.gain,t0,[[.012,.8],[.07,.0001]]);o.connect(g).connect(out);o.start(t0);o.stop(t0+.09)}}
+  // choc du joueur : un coup sourd, plus de la tole pour une voiture
+  function choc(f,quoi){if(!preparer()||!snd.on)return;const out=voie({v:1,p:0},.5*clamp(f,.15,1)),t0=c.currentTime,s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();s.buffer=bruit;b.type='lowpass';b.frequency.value=quoi==='roue'?240:620;g.gain.setValueAtTime(1,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.2);s.connect(b).connect(g).connect(out);s.start(t0,r());s.stop(t0+.25);if(quoi==='auto')marteau(S.x,S.z)}
+  const lieu=(a,b)=>{const A=r()*6.283,d=a+r()*(b-a);return[S.x+Math.cos(A)*d,S.z+Math.sin(A)*d]};
+  function update(dt){t+=dt;if(!preparer())return;const n=c.currentTime,on=snd.on&&S.mode==='ride';sortie.gain.setTargetAtTime(on?volume:0,n,.25);if(!on)return;
+    // le moteur du joueur
+    const v=S.veh==='velo'?0:1,m=S.moteur||0,moto=S.veh==='moto',f=moto?34+m*92:26+m*62;mot.o.setTargetAtTime(f,n,.05);mot.o2.setTargetAtTime(f*.5,n,.05);mot.lp.setTargetAtTime((moto?380:210)+m*(moto?900:420),n,.06);mot.g.setTargetAtTime(v*(moto?.11:.075)*(.55+m*.6),n,.08);
+    // les trois voitures les plus proches
+    const L=[];for(const q of traffic.cars)if(q.R){const d=(q.x-S.x)**2+(q.z-S.z)**2;if(d<4900)L.push([d,q])}L.sort((a,b)=>a[0]-b[0]);autos.forEach((a,i)=>{const q=L[i]&&L[i][1];if(!q){a.g.setTargetAtTime(0,n,.2);return}const p=place(q.x,q.z,9),u=clamp(q.v/9,0,1);a.o.setTargetAtTime(27+u*34+(q.i%5)*2,n,.12);a.o2.setTargetAtTime(13+u*17+(q.i%5),n,.12);a.lp.setTargetAtTime(170+u*260,n,.1);a.p.setTargetAtTime(p.p,n,.1);a.g.setTargetAtTime(.17*p.v*(.5+u*.6),n,.12)});
+    // la rumeur du marche selon le nombre d'etals autour
+    if(t-cache.t>1){cache.t=t;cache.n=0;for(const s of stalls.h.near(S.x,S.z,45)){const d=Math.hypot(s[0]-S.x,s[2]-S.z);if(d<50)cache.n+=1-d/50}for(const p of traffic.ppl)if(p.R){const d=Math.hypot(p.x-S.x,p.z-S.z);if(d<22)cache.n+=(1-d/22)*.5}}
+    const jour=1-nuit(),mv=clamp(cache.n/14,0,1)*(.25+.75*jour);marche.forEach((b,i)=>{b.g.setTargetAtTime(mv*.055*(.45+.55*Math.max(0,Math.sin(t*(3.1+i*.9)+b.x)*Math.sin(t*(1.3+i*.4)+i))),n,.05)});
+    // klaxons : une voiture bloquee s'impatiente ; les autres saluent de temps en temps
+    for(const q of traffic.cars)if(q.R&&q.att>1.1&&!(q.klax>t)&&Math.hypot(q.x-S.x,q.z-S.z)<40){q.klax=t+3.5+r()*4;klaxon(q.x,q.z,q.i,2,.8)}
+    for(const k in prochain)if((prochain[k]-=dt)<=0){const h=heure();
+      if(k==='klaxon'){prochain[k]=(7+r()*16)*(1+nuit()*2);const q=L.length&&L[r()*L.length|0][1];if(q)klaxon(q.x,q.z,q.i,1+(r()*2.4|0),.7);else{const[x,z]=lieu(60,150);klaxon(x,z,r()*4|0,1+(r()*2|0),1.6)}}
+      else if(k==='coq'){prochain[k]=h>4&&h<10?9+r()*16:35+r()*60;if(h>4&&h<18)coq(...lieu(25,110))}
+      else if(k==='chevre'){prochain[k]=22+r()*40;if(jour>.4)chevre(...lieu(10,45))}
+      else if(k==='chien'){prochain[k]=nuit()>.5?18+r()*30:70+r()*80;chien(...lieu(35,120))}
+      else if(k==='marteau'){prochain[k]=14+r()*30;if(jour>.6)marteau(...lieu(25,90))}
+      else{prochain[k]=2.5+r()*6;if(jour>.35&&!(S.ville=occAt(S.x,S.z)&1))oiseau(...lieu(8,40))}}}
+  return{update,klaxon,sonnette,choc}}

@@ -35,7 +35,7 @@ export const ETAL={argent:5000,bien:25};
 // Chaque entreprise du joueur est un objet {type, nom, ...} dans etat.entreprises ; les noms sont inventés par le joueur.
 export const ACTIVITES={
   etal:{nom:'Étal au marché',pret:true},
-  livraison:{nom:'Livraisons à vélo',pret:false},
+  livraison:{nom:'Livraisons et taxi',pret:true},
   employes:{nom:'Employés',pret:false,note:'bien payer un employé donnera du Bien'},
   recyclage:{nom:'Recyclage',pret:false},
   agriculture:{nom:'Agriculture',pret:false},
@@ -45,12 +45,12 @@ export const ACTIVITES={
 const PRENOMS=['Said','Ali','Fatima','Mariama','Ahmed','Zaharia','Mohamed','Anrifa','Ibrahim','Nassur','Echata','Youssouf','Halima','Abdou','Rachida','Moussa','Faouzia','Hamada'];
 // Aux Comores, la plus petite pièce est 25 KMF (pièces 25, 50, 100, 250 ; billets 500 à 10 000) : toute somme est un multiple de 25.
 export const PIECE=25,a25=n=>Math.max(0,Math.round(n/PIECE)*PIECE);
-const PANIER=12,VERSION=1,KEY='mv_eco';
+const VERSION=1,KEY='mv_eco';
 
 // ---------- sauvegarde
-const vierge=()=>({v:VERSION,argent:0,bien:0,bienFrac:0,panier:[],entreprises:[],guide:0,stats:{ramasses:0,rendus:0,vendus:0,gagne:0}});
+const vierge=()=>({v:VERSION,argent:0,bien:0,bienFrac:0,panier:[],entreprises:[],guide:0,guideOff:false,vehicules:['velo'],veh:'velo',permis:{moto:false,auto:false},courses:0,stats:{ramasses:0,rendus:0,vendus:0,gagne:0}});
 let E=charger();
-function charger(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===VERSION&&Array.isArray(s.panier)){const e={...vierge(),...s,stats:{...vierge().stats,...s.stats}};e.argent=a25(e.argent);for(const x of e.entreprises){if(x.caisse!==undefined)x.caisse=a25(x.caisse);if(x.prix)for(const k in x.prix)x.prix[k]=Math.max(PIECE,a25(x.prix[k]))}return e}}catch{}return vierge()}
+function charger(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===VERSION&&Array.isArray(s.panier)){const e={...vierge(),...s,stats:{...vierge().stats,...s.stats},permis:{...vierge().permis,...s.permis}};if(!Array.isArray(e.vehicules)||!e.vehicules.includes('velo'))e.vehicules=['velo'];e.argent=a25(e.argent);for(const x of e.entreprises){if(x.caisse!==undefined)x.caisse=a25(x.caisse);if(x.prix)for(const k in x.prix)x.prix[k]=Math.max(PIECE,a25(x.prix[k]))}return e}}catch{}return vierge()}
 let aSauver=false;const sauver=()=>{aSauver=true};
 function ecrire(){if(!aSauver)return;aSauver=false;try{localStorage.setItem(KEY,JSON.stringify(E))}catch{}}
 export const etat=()=>E;
@@ -83,7 +83,7 @@ const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.ap
 const btn=(t,f,c='')=>{const b=el('button',{textContent:t,className:c});b.onclick=f;return b};
 
 export function initEco(o){
-  const {scene,S,keys,toast,places}=o;
+  const {scene,S,keys,toast,places}=o;let garage=null;const PANIER_=()=>garage?garage.sac():12;
   const geo=formes(),inst={},items=[];let tsp=0,near=null,zone=null,pan=null,bloque=false,tAuto=0;
   for(const id in OBJETS){const m=new THREE.InstancedMesh(geo[id],mats.solid,24);m.count=0;m.castShadow=false;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);inst[id]=m}
   // repère doré au-dessus des objets proches
@@ -104,12 +104,16 @@ export function initEco(o){
     for(const id in inst){inst[id].count=c[id];inst[id].instanceMatrix.needsUpdate=true}mk.count=n;mk.instanceMatrix.needsUpdate=true}
   // ----- HUD
   const hud=$('#eco'),act=$('#act'),guide=$('#guide');
-  function majHud(){hud.innerHTML='';hud.append(el('span',{className:'eco-a',textContent:kmf(E.argent)}),el('span',{className:'eco-b',textContent:'Bien '+E.bien}),btn(`Panier ${E.panier.length}/${PANIER}`,()=>ouvrir('panier'),'eco-p'));
-    const G=['Ramasse des objets au bord des rues : ralentis près d’un repère doré, puis touche E.','Va au marché Volo-Volo (touche M pour la carte).','Vends ton panier au marché.',`Ouvre ton étal : il faut ${kmf(ETAL.argent)} et ${ETAL.bien} de Bien.`];
-    if(E.guide<4){guide.hidden=false;guide.innerHTML='';guide.append(el('b',{textContent:`Étape ${E.guide+1} sur 4`}),' ',G[E.guide])}else guide.hidden=true}
-  const etape=n=>{if(E.guide===n){E.guide=n+1;sauver();majHud();if(E.guide===4)toast('Bravo !','Ton étal est ouvert. Reviens encaisser tes ventes.')}};
+  function majHud(){hud.innerHTML='';hud.append(el('span',{className:'eco-a',textContent:kmf(E.argent)}),el('span',{className:'eco-b',textContent:'Bien '+E.bien}),btn(`Panier ${E.panier.length}/${PANIER_()}`,()=>ouvrir('panier'),'eco-p'));
+    hud.classList.toggle('neuf',!E.stats.ramasses&&!E.argent&&!E.courses);if(garage)hud.append(btn('Travail',()=>garage.courses(),'eco-t'));
+    const G=['Ramasse des objets au bord des rues : ralentis près d’un repère doré, puis '+(matchMedia('(pointer:coarse)').matches?'touche le bouton jaune.':'touche E.'),'Va au marché Volo-Volo (il est sur la carte).','Vends ton panier au marché.',`Ouvre ton étal au marché : il faut ${kmf(ETAL.argent)} et ${ETAL.bien} de Bien.`,'Fais une livraison : bouton « Travail », en haut.','Passe le permis et achète une moto au garage (voir la carte).','Achète une voiture : il faut le permis voiture et un bon budget.'];
+    // les étapes : un petit bouton discret ; le texte ne s'ouvre que si on le touche, ou quelques secondes quand on avance
+    if(E.guide<G.length&&!E.guideOff){hud.append(btn(`Étape ${E.guide+1}/${G.length}`,()=>{bulle=guide.hidden?1e9:0;majGuide()},'eco-e'))}
+    guide.innerHTML='';if(E.guide<G.length)guide.append(el('b',{textContent:`Étape ${E.guide+1} sur ${G.length}`}),' ',G[E.guide],' ',btn('Fermer',()=>{bulle=0;majGuide()}),btn('Ne plus afficher',()=>{E.guideOff=true;bulle=0;sauver();majHud();toast('Étapes masquées','Tu peux les remettre depuis ton panier.')}));majGuide()}
+  let bulle=0,joue=0;const majGuide=()=>{guide.hidden=!(bulle>0)||E.guideOff||E.guide>6};
+  const etape=n=>{let i=E.guide;if(i!==n)return;const e=E;do i++;while(i<7&&[()=>e.stats.ramasses,()=>0,()=>e.stats.vendus,()=>etal(),()=>e.courses,()=>e.vehicules.includes('moto'),()=>e.vehicules.includes('puce')][i]());E.guide=i;sauver();if(n===3)toast('Bravo !','Ton étal est ouvert. Reviens encaisser tes ventes.');bulle=i<7?7:0;majHud()};
   // ----- actions
-  function ramasser(it){if(E.panier.length>=PANIER){toast('Panier plein','Va vendre au marché Volo-Volo.');return}
+  function ramasser(it){if(E.panier.length>=PANIER_()){toast('Panier plein','Va vendre au marché Volo-Volo.');return}
     items.splice(items.indexOf(it),1);const o=OBJETS[it.t];E.panier.push(it.owner?{t:it.t,owner:it.owner}:{t:it.t});E.stats.ramasses++;
     if(o.d){E.bien++;}sauver();majHud();etape(0);
     if(it.owner)toast(`${o.nom} de ${it.owner.nom}`,`Il ne se vend pas. ${it.owner.nom} habite à ${it.owner.q} : va le lui rendre (voir la carte).`);
@@ -124,13 +128,15 @@ export function initEco(o){
   function dessinerPanneau(){const box=$('#ecop');box.innerHTML='';const p=el('div',{className:'ecop-in'});box.append(p);
     const head=(t,s)=>{p.append(el('div',{className:'ecop-h'},el('h2',{textContent:t}),btn('Fermer',fermer,'ecop-x')));if(s)p.append(el('p',{textContent:s}))};
     const groupes=()=>{const g={};for(const it of E.panier)if(!it.owner)g[it.t]=(g[it.t]||0)+1;return g};
-    if(pan==='panier'){head(`Ton panier (${E.panier.length}/${PANIER})`);
+    if(typeof pan==='object'&&pan){head(pan.titre);pan.f(p,{el,btn,refaire:dessinerPanneau});return}
+    if(pan==='panier'){head(`Ton panier (${E.panier.length}/${PANIER_()})`);
       if(!E.panier.length)p.append(el('p',{textContent:'Il est vide. Ramasse des objets au bord des rues.'}));
       const g=groupes();for(const id in g)p.append(el('div',{className:'ecop-l'},el('span',{textContent:`${g[id]} × ${g[id]>1?OBJETS[id].pl:OBJETS[id].nom}`}),el('small',{textContent:`environ ${kmf(prix(id))} pièce`})));
       E.panier.forEach(it=>{if(it.owner)p.append(el('div',{className:'ecop-l perdu'},el('span',{textContent:`${OBJETS[it.t].nom} de ${it.owner.nom}`}),el('small',{textContent:`À rendre à ${it.owner.q}`})))});
       p.append(el('p',{className:'ecop-s',textContent:`Argent : ${kmf(E.argent)} · Bien : ${E.bien} · Objets ramassés : ${E.stats.ramasses} · Objets rendus : ${E.stats.rendus}`}));
+      if(E.guideOff)p.append(btn('Réafficher les étapes',()=>{E.guideOff=false;sauver();majHud();dessinerPanneau()}));
       if(!confirmer)p.append(btn('Recommencer',()=>{confirmer=true;dessinerPanneau()},'ecop-reset'));
-      else p.append(el('div',{className:'ecop-conf'},el('p',{textContent:'Tout effacer et recommencer de zéro ? Ton argent, ton Bien, ton panier et ton étal seront perdus.'}),btn('Oui, tout effacer',()=>{E=vierge();aSauver=true;ecrire();confirmer=false;fermer();rebatirEtal();majHud();toast('Nouvelle partie','Bonne route !')},'ecop-danger'),btn('Non, je garde ma partie',()=>{confirmer=false;dessinerPanneau()})));
+      else p.append(el('div',{className:'ecop-conf'},el('p',{textContent:'Tout effacer et recommencer de zéro ? Ton argent, ton Bien, ton panier, ton étal et tes véhicules seront perdus.'}),btn('Oui, tout effacer',()=>{E=vierge();aSauver=true;ecrire();confirmer=false;fermer();rebatirEtal();majHud();if(o.recommence)o.recommence();toast('Nouvelle partie','Bonne route !')},'ecop-danger'),btn('Non, je garde ma partie',()=>{confirmer=false;dessinerPanneau()})));
       return}
     if(pan==='marche'){head('Marché Volo-Volo','Les prix changent un peu chaque jour.');const g=groupes();let total=0;
       if(!Object.keys(g).length)p.append(el('p',{textContent:'Tu n’as rien à vendre. Ramasse des objets au bord des rues.'}));
@@ -160,7 +166,7 @@ export function initEco(o){
     if(bloque){if(ev.code==='Escape'){fermer();ev.preventDefault()}ev.stopPropagation();return}
     if(ev.code==='KeyE'&&!ev.repeat&&S.mode==='ride'){ev.preventDefault();ev.stopPropagation();agir()}},true);
   act.onclick=()=>agir();
-  function agir(){if(!near)return;if(near.k==='item')ramasser(near.it);else if(near.k==='rendre')rendre(near.i);else ouvrir(near.k)}
+  function agir(){if(!near)return;if(near.k==='item')ramasser(near.it);else if(near.k==='rendre')rendre(near.i);else if(near.k==='plus')near.faire();else ouvrir(near.k)}
   // ----- boucle : ne tourne que quand le jeu tourne (pas pendant la prière)
   function update(dt,t){if(S.mode!=='ride'){act.hidden=true;return}
     tsp-=dt;if(tsp<=0){tsp=.4;for(let i=items.length-1;i>=0;i--)if(Math.hypot(items[i].x-S.x,items[i].z-S.z)>240)items.splice(i,1);for(let k=0;k<3&&items.length<34;k++)poser(items.length<12)}
@@ -169,10 +175,14 @@ export function initEco(o){
     const e=etal();if(e)for(const id in PRODUITS){const st=e.stock[id]||0;if(!st)continue;const ratio=e.prix[id]/PRODUITS[id].r,f=ratio<=1?1+(1-ratio)*1.5:Math.exp(-3.4*(ratio-1));e.acc[id]=(e.acc[id]||0)+dt/60*1.3*f;
       while(e.acc[id]>=1&&e.stock[id]>0){e.acc[id]-=1;e.stock[id]--;e.caisse+=e.prix[id];e.ventes++;if(ratio<=1.15){E.bienFrac+=.2;if(E.bienFrac>=1){E.bienFrac-=1;E.bien++;majHud()}}sauver()}
       if(ratio>1.6&&Math.random()<dt/90)toast('Les clients repartent',`Ton prix est trop élevé pour : ${PRODUITS[id].nom.toLowerCase()}.`)}
+    // la première bulle d'étape n'arrive qu'après deux minutes de balade, et une seule fois
+    joue+=dt;if(!E.guide&&!E.guideOff&&joue>120&&joue-dt<=120){bulle=8;majGuide()}if(bulle>0&&bulle<1e8&&(bulle-=dt)<=0)majGuide();
     // que peut faire le joueur ici ?
     const v=Math.abs(S.v);near=null;let txt='';
     let bi=null,bd=2.7;for(const it of items){const d=Math.hypot(it.x-S.x,it.z-S.z);if(d<bd){bd=d;bi=it}}
-    if(bi){if(v>2.8)txt=`Ralentis pour ramasser : ${OBJETS[bi.t].nom.toLowerCase()}`;else{near={k:'item',it:bi};txt=`Ramasser : ${OBJETS[bi.t].nom.toLowerCase()}`}}
+    const plus=garage&&garage.action(v);
+    if(plus){txt=plus.txt;if(plus.faire)near={k:'plus',faire:plus.faire}}
+    else if(bi){if(v>2.8)txt=`Ralentis pour ramasser : ${OBJETS[bi.t].nom.toLowerCase()}`;else{near={k:'item',it:bi};txt=`Ramasser : ${OBJETS[bi.t].nom.toLowerCase()}`}}
     else{const i=E.panier.findIndex(it=>it.owner&&Math.hypot(it.owner.x-S.x,it.owner.z-S.z)<45);
       if(i>=0){const it=E.panier[i];if(v<2.8){near={k:'rendre',i};txt=`Rendre le ${OBJETS[it.t].nom.toLowerCase()} à ${it.owner.nom}`}else txt=`Ralentis : ${it.owner.nom} est par ici`}
       else if(volo&&Math.hypot(volo.x-S.x,volo.z-S.z)<120){etape(1);if(v<2.8){near={k:'marche'};txt='Marché Volo-Volo : vendre'}else txt='Ralentis pour entrer au marché'}}
@@ -181,5 +191,7 @@ export function initEco(o){
   addEventListener('pagehide',()=>{aSauver=true;ecrire()});document.addEventListener('visibilitychange',()=>{if(document.hidden){aSauver=true;ecrire()}});
   majHud();
   // repères pour la carte
-  const marques=()=>{const m=[];for(const it of E.panier)if(it.owner)m.push({x:it.owner.x,z:it.owner.z,n:`${it.owner.nom} (${OBJETS[it.t].nom.toLowerCase()})`,c:'#f3c659'});const e=etal();if(e&&e.x!==undefined)m.push({x:e.x,z:e.z,n:`Ton étal « ${e.nom} »`,c:'#1f7a4d'});return m};
-  return{update,bloque:()=>bloque,marques,fermer,items,agir,ouvrir}}
+  const marques=()=>{const m=[];for(const it of E.panier)if(it.owner)m.push({x:it.owner.x,z:it.owner.z,n:`${it.owner.nom} (${OBJETS[it.t].nom.toLowerCase()})`,c:'#f3c659'});const e=etal();if(e&&e.x!==undefined)m.push({x:e.x,z:e.z,n:`Ton étal « ${e.nom} »`,c:'#1f7a4d'});return garage?[...m,...garage.marques()]:m};
+  // pour le garage et les courses
+  const api={etat:()=>E,kmf,sauver,majHud,etape,gagner(n){n=a25(n);E.argent+=n;E.stats.gagne+=n;sauver();majHud()},bien(n){E.bien+=n;sauver();majHud()},payer(n){if(E.argent<n)return false;E.argent-=n;sauver();majHud();return true},page(titre,f){ouvrir({titre,f})},brancher(x){garage=x;majHud()}};
+  return{...api,update,bloque:()=>bloque,marques,fermer,items,agir,ouvrir}}

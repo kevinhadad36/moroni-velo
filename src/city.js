@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,Hash,lerp} from './util.js';
+import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,inPoly,Hash,lerp} from './util.js';
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
 import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
 import {FX_GLSL,commun} from './fx.js';
@@ -129,7 +129,7 @@ void marcher(inout vec3 p,inout vec3 n){if(uv.y<9.)return;float m=floor(uv.y-9.5
  else if(m>6.5){float k=max(0.,.95-p.y);p.z+=s*sign(p.x+.001)*k*k*a*.42*smoothstep(0.,.12,abs(p.x));p.x+=cos(iW.x*2.)*k*.012;}}`;
 // objets, voitures, gens : le code de matiere est dans uv.x (voir modeles.js)
 function objets(STD,gens){const m=STD?new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:1}):new THREE.MeshLambertMaterial({vertexColors:true});
-  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?MARCHE:'')).replace('#include <beginnormal_vertex>','vec3 objectNormal=normal;vK=uv;vL0=position;vec3 pM=position;'+(gens?'marcher(pM,objectNormal);':'')).replace('#include <begin_vertex>','vec3 transformed=pM;');
+  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;'+(gens?MARCHE:'')).replace('#include <beginnormal_vertex>','vec3 objectNormal=normal;vK=uv;vL0=position;vec3 pM=position;'+(gens?'marcher(pM,objectNormal);':'')).replace('#include <begin_vertex>','vec3 transformed=pM;').replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif(min(color.r,min(color.g,color.b))<.95&&(uv.x>-3.5||uv.x<-4.5))vColor=color;\n#endif'); // la couleur choisie ne teinte que la carrosserie et les tissus clairs
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vL0;').replace('#include <color_fragment>',`float k=floor(vK.x+.5);float fR=.88,fM=0.;
 if(k>-6.5&&k<-5.5){ // tissu a motifs : bandes, rosaces, points, dans la couleur du vetement
   vec2 q=vec2(atan(vL0.x,vL0.z)*1.59,vL0.y*5.5);vec2 g=fract(q)-.5;float r=length(g),a=atan(g.y,g.x);float mo=smoothstep(.05,.0,abs(r-.27-.07*cos(a*6.)))+smoothstep(.11,.07,r);float bd=smoothstep(.42,.46,abs(fract(vL0.y*1.4)-.5));
@@ -223,11 +223,15 @@ export function* buildCity(scene){
   for(const n of construire(scene,mats,villes,buildings,landmarks))yield{p:.002,d:0};
   const list=[...cells.values()].sort((a,c)=>a.d-c.d);let done=0;
   for(let ci=0;ci<list.length;ci++){const c=list[ci],B=new Buf(),Bd=new Buf(),r=rng(ci*77+5);
-    for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}oneBuilding(B,b[s],b[s+1],p,r,Bd);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
+    for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}if(!surRue(p))oneBuilding(B,b[s],b[s+1],p,r,Bd);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
     for(const[q,det]of[[B,0],[Bd,1]])if(q.i.length){const m=q.mesh(mats.wall);m.userData.det=det;scene.add(m);villes.push(m)}}
   scene.add(placeSigns());yield{p:1,d:99999}
 }
 // ---------- rues
+// Le relief (30 m) noie quelques routes du bord de mer : on remet le sol au sec sous chaque rue, avant de dessiner le terrain
+export function releverRoutes(){let n=0;const nx=W.nx;for(const[,w,,q]of W.roads)for(let i=2;i<q.length;i+=2){const ax=q[i-2]/10,az=q[i-1]/10,dx=q[i]/10-ax,dz=q[i+1]/10-az,l=Math.hypot(dx,dz)||1,m=w/2+2;for(let t=0;t<=l;t+=5)for(const o of[-m,0,m]){const x=ax+dx*t/l+dz/l*o,z=az+dz*t/l-dx/l*o,I=Math.floor((x-W.x0)/W.cell),J=Math.floor((z-W.z0)/W.cell);if(I<0||J<0||I>=nx-1||J>=W.nz-1)continue;for(const k of[J*nx+I,J*nx+I+1,(J+1)*nx+I,(J+1)*nx+I+1])if(W.H[k]<.95&&W.H[k]>-9){W.H[k]=.95;n++}}}return n}
+// un batiment dessine en plein milieu d'une rue vient d'une erreur de carte : on ne le construit pas
+function surRue(p){let cx=0,cz=0,r=0;const n=p.length/2;for(let i=0;i<p.length;i+=2){cx+=p[i]/n;cz+=p[i+1]/n}for(let i=0;i<p.length;i+=2)r=Math.max(r,Math.hypot(p[i]-cx,p[i+1]-cz));for(const s of roadHash.near(cx,cz,r)){if(s.c>2)continue;const l=Math.sqrt(s.l2);for(let t=0;t<=l;t+=1.5){const x=s.ax+s.dx*t/l,z=s.az+s.dz*t/l;if(Math.hypot(x-cx,z-cz)<r&&inPoly(p,x,z))return true}}return false}
 export const roads=[];export const nodes=new Map();export const key=(x,z)=>Math.round(x*2)+','+Math.round(z*2);
 export function initRoads(){let id=0;
   for(const[c,w,n,q]of W.roads){const p=q.map(v=>v/10),cum=[0];for(let i=2;i<p.length;i+=2)cum.push(cum[i/2-1]+Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]));const R={c,w,n:W.names[n],p,cum,len:cum[cum.length-1],id:id++};roads.push(R);
@@ -246,7 +250,7 @@ export function buildRoads(scene){
       const L=push(lx,lz,ground(lx,lz)+y),C=push(x,z,ground(x,z)+y+.03),D=push(rx,rz,ground(rx,rz)+y);if(i){I.push(pa,pb,L,L,pb,C,pb,pc,C,C,pc,D)}pa=L;pb=C;pc=D;
       if((i===0||i===m-1)&&w>2){const s=i?1:-1;let pr=s>0?L:D;for(let k=1;k<=5;k++){const t=k/5*Math.PI,ca=Math.cos(t),sa=Math.sin(t);const ux=s>0?dz:-dz,uz=s>0?-dx:dx;const qx=x+(ux*ca+dx*s*sa)*h,qz=z+(uz*ca+dz*s*sa)*h,q=push(qx,qz,ground(qx,qz)+y);I.push(pr,C,q);pr=q}}}};
   for(const R of roads){const h=(R.id*37%17-8)*1.6,c=RC[R.c].map(v=>v+h);
-    if(R.c===0&&R.w>5.6)ribbon(R,R.w+2.2,.05,[170,160,140],2);
+    if(R.c===0&&R.w>5.6)ribbon(R,R.w+2.8,.05,[170,160,140],2);else if(R.c===1&&R.w>4.6)ribbon(R,R.w+2.2,.045,[166,154,134],2);
     ribbon(R,R.w,[.18,.14,.11,.08,.06][R.c],c,[5,4,3,0,1][R.c]);
     if(R.c===0&&R.w>6.5){const o={},q={};for(let s=4;s<R.len-6;s+=9){at(R,s,o);at(R,s+3,q);const c0=Math.floor(R.p[0]/900)+','+Math.floor(R.p[1]/900),G=cells.get(c0),b=G.p.length/3,nx=o.dz*.07,nz=-o.dx*.07;for(const[k,s2]of[[o,1],[o,-1],[q,-1],[q,1]]){G.p.push(k.x+nx*s2,ground(k.x,k.z)+.235,k.z+nz*s2);G.c.push(225,220,205)}G.l[6].push(b,b+1,b+2,b,b+2,b+3)}}}
   for(const G of cells.values()){const g=new THREE.BufferGeometry(),n=G.p.length;g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));const N=new Int8Array(n);for(let i=1;i<n;i+=3)N[i]=127;g.setAttribute('normal',new THREE.BufferAttribute(N,3,true));g.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(G.c),3,true));
