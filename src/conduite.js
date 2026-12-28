@@ -69,7 +69,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     if(joy){up=clamp(-joy.dy*1.3+.15,0,1);dn=joy.dy>.55?1:0;sr=Math.sign(joy.dx)*(Math.max(0,Math.abs(joy.dx)-.12)/.88)**(voit?1.5:1)}
     const br=keys.Space||entree.frein,fast=keys.ShiftLeft||keys.ShiftRight,av0=Math.abs(S.v);S.st+=(sr-S.st)*(1-Math.exp(-dt*(voit?(sr?(sr*S.st<0?10:V.dir*lerp(1,.6,Math.min(1,av0/V.sprint))):9):sr?(velo?4.5:3.6):8)));
     const nr=S.road=nearRoad(S.x,S.z,14,4);S.off=!nr||nr.d>nr.s.w/2+1.6;
-    const fx=Math.sin(S.a),fz=Math.cos(S.a),wb=velo||V.type==='moto'?.55:1.2,sl=(ground(S.x+fx*1.4,S.z+fz*1.4)-ground(S.x-fx*1.4,S.z-fz*1.4))/2.8;let yaw;
+    const fx=Math.sin(S.a),fz=Math.cos(S.a),wb=voit?V.emp/2:.55,sl=(ground(S.x+fx*1.4,S.z+fz*1.4)-ground(S.x-fx*1.4,S.z-fz*1.4))/2.8;let yaw;
     if(velo){const top=(fast?V.sprint:V.top)*(S.off?.6:1)*clamp(1-sl*2.2,.42,1.5);
       if(up)S.v+=(S.v<top?3.4*up*(1-Math.max(0,S.v)/top)+1.0*up:0)*dt;
       S.v-=clamp(sl,-.25,.25)*3.2*dt*(S.v>.4?1:0);S.v-=S.v*(up?.02:.16)*dt+(S.off?Math.sign(S.v)*.35*dt:0);
@@ -90,7 +90,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     {const bouge=Math.hypot(S.x-ox,S.z-oz)/dt;S.coince=(up||dn)&&bouge<.5?(S.coince||0)+dt:0}S.dist+=av*dt;S.wheel+=S.v*dt/(velo?.335:.3);if(up&&velo)S.ped+=dt*(3+av*.55);
     const g0=ground(S.x+fx*wb,S.z+fz*wb),g1=ground(S.x-fx*wb,S.z-fz*wb),h=S.off?.05:clamp(.17-Math.max(0,nr.d-nr.s.w/2)*.075,.05,.17),gy=(g0+g1)/2+h;S.y=Math.abs(S.y-gy)>3?gy:lerp(S.y,gy,1-Math.exp(-dt*14));
     S.pitch=lerp(S.pitch,Math.atan2(g0-g1,wb*2)+(velo?0:clamp((av-av0)/dt*(voit?V.roulis*.6:.004),-.05,.045)*Math.sign(S.v||1)),1-Math.exp(-dt*7));
-    const pente=V.type==='auto'?Math.atan2(ground(S.x+fz*.7,S.z-fx*.7)-ground(S.x-fz*.7,S.z+fx*.7),1.4):0,roul=velo?S.st*Math.min(.24,av*.026):V.type==='moto'?clamp(-yaw*S.v/9.8,-.62,.62):clamp(yaw*S.v*V.roulis,-.1,.1)+pente;S.roll=lerp(S.roll,roul,1-Math.exp(-dt*6));
+    /* S.roll positif : cote droit releve. En voiture : suivre le devers de la rue, et pencher vers l'exterieur du virage */const pente=voit?clamp(Math.atan2(ground(S.x-fz*.72,S.z+fx*.72)-ground(S.x+fz*.72,S.z-fx*.72),1.44),-.4,.4):0,roul=velo?S.st*Math.min(.24,av*.026):V.type==='moto'?clamp(-yaw*S.v/9.8,-.62,.62):pente-clamp(yaw*S.v*V.roulis,-.07,.07);S.roll=lerp(S.roll,roul,1-Math.exp(-dt*6));
     if(!entree.regard&&av>1){S.lx*=Math.exp(-dt*1.5);S.ly*=Math.exp(-dt*1.5)}}
   let FXmouille=()=>0;
   // ----- poser le vehicule et la camera
@@ -105,7 +105,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     if(ext&&!dedans){const[D,H]=V.cam||[3.5,1.7];if(S.camA===null||S.camA===undefined)S.camA=S.a;S.camA+=Math.atan2(Math.sin(S.a-S.camA),Math.cos(S.a-S.camA))*.09;const a=S.camA+S.lx,hx=S.x,hz=S.z,hy=S.y+(V.type==='auto'?1.1:1.25);let d=D*(1+av*.012);const dy=H-1.2-S.ly*D*.8;
       for(let t=.6;t<=d;t+=.35){const X=hx-Math.sin(a)*t,Z=hz-Math.cos(a)*t;let ds=false;for(const b of buildings.near(X,Z,1))if(inPoly(b,X,Z)){ds=true;break}if(ds){d=Math.max(.9,t-.5);break}}
       S.camD=S.camD===undefined?d:d<S.camD?d:lerp(S.camD,d,.06);d=S.camD;const colle=clamp(1-d/D,0,1);p.set(hx-Math.sin(a)*d,hy+dy*d/D+.25+colle*D*.75,hz-Math.cos(a)*d);/* mur derriere : on passe au-dessus */const g=ground(p.x,p.z)+.45;if(p.y<g)p.y=g;v3.set(hx+Math.sin(a)*1.5,hy-.05,hz+Math.cos(a)*1.5);M4.lookAt(p,v3,UP);q.setFromRotationMatrix(M4);return}
-    if(V.type==='auto'){const e=(m.p.userData.oeil)||[.36,1.2,.1];const sec=S.off?Math.sin(S.dist*4)*.008*Math.min(1,av/5):0;p.set(S.x+c*e[0]+s*e[2],S.y+e[1]+sec+e[0]*Math.sin(-S.roll)*-1,S.z-s*e[0]+c*e[2]);E1.set(S.pitch*.9-.07+S.ly*.8,S.a+Math.PI+S.lx,S.roll*.8);q.setFromEuler(E1);return}
+    if(V.type==='auto'){const e=(m.p.userData.oeil)||[.36,1.2,.1];const sec=S.off?Math.sin(S.dist*4)*.008*Math.min(1,av/5):0;p.set(S.x+c*e[0]+s*e[2],S.y+e[1]+sec-e[0]*Math.sin(S.roll),S.z-s*e[0]+c*e[2]);E1.set(S.pitch*.9-.07+S.ly*.8,S.a+Math.PI+S.lx,S.roll*.8);q.setFromEuler(E1);return}
     const vb=V.type==='velo'?Math.sin(S.ped*2)*.008*clamp(S.v/5,0,1):Math.sin(S.t*70)*.0008,rough=S.off?Math.sin(S.dist*7)*.006:0;let ey=1.63+(V.type==='moto'?-.08:0)+vb+rough,ez=-.12;
     if(S.wh>0){const a=S.wh,y0=ey,z0=ez+.52;ey=y0*Math.cos(a)+z0*Math.sin(a);ez=z0*Math.cos(a)-y0*Math.sin(a)-.52}
     p.set(S.x+s*ez,S.y+ey,S.z+c*ez);const l=V.type==='moto'?S.roll*.18:0;p.x-=c*l;p.z+=s*l;
