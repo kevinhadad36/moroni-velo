@@ -14,7 +14,7 @@ const cadre=(x,z,ux,uz,y)=>({x,z,f:Math.atan2(-uz,ux),y});
 const CAMPUS=cadre(-668,846,-.406,.914,13.6),HAUTS=cadre(-698,922,.92,.39,14.4),PISTE=cadre(-728,790,-.42,.907,6.4),COUR=cadre(-690,1303,.994,.112,21.8),HM=cadre(-756,1412,.994,.115,22.2);
 export function aplanirEcoles(){plateau(HAUTS,-48,-14,48,30,12);plateau(CAMPUS,-68,-14,48,44,16);plateau(PISTE,-56,-34,56,34,8);plateau(COUR,-55,-34,42,34,16);plateau(HM,-64,-26,92,34,16)}
 
-export function ecoles(o){const{Lieu,T,Bx,Cy,C,texte,sols:lesSols,murs,arcade,drapeaux}=o,G={...C,herbe:10,piste:12,terre:13};
+export function outilsAile(o){const{Lieu,T,Bx,Cy,C,texte,sols:lesSols,murs,arcade}=o,G={...C,herbe:10,piste:12,terre:13};
   const E=(a,b,n)=>Array.from({length:n},(_,i)=>lerp(a,b,(i+.5)/n));
   // ---------- une aile de batiment scolaire
   function aile(b,{n=2,he=3.15,s=1,mur='#ece6d6',murG=null,toit='#a9bf9c',pans=2,garde='#4f8f97',porte='#7a5136',arcs=false,poteau='#e9e4d6',galerie=2.3,trav=3.6,vit='#8fa6ad',plat=false,gm=null,pente=.17}){const[ax,az,bx,bz,w]=b,q=cadre((ax+bx)/2,(az+bz)/2,(bx-ax)/Math.hypot(bx-ax,bz-az),(bz-az)/Math.hypot(bx-ax,bz-az)),L=new Lieu(boite(b),q.f),l=Math.hypot(bx-ax,bz-az),N=Math.max(1,Math.round(l/trav)),H=n*he,base=L.hi-L.lo+.9;L.y=L.hi+.16;L.B=T(L.x,L.y,L.z,q.f);
@@ -47,6 +47,14 @@ export function ecoles(o){const{Lieu,T,Bx,Cy,C,texte,sols:lesSols,murs,arcade,dr
   // mur de cloture entre des points du monde ; trous : portails
   const cloture=(L,P,{h=2.1,col='#e6dfcd',bas='#8f897b'}={})=>{for(let i=1;i<P.length;i++){const[a,b]=[P[i-1],P[i]];if(!a||!b)continue;const l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(l/7)),A=Math.atan2(-(b[1]-a[1]),b[0]-a[0])-L.f;for(let k=0;k<n;k++){const x=lerp(a[0],b[0],(k+.5)/n),z=lerp(a[1],b[1],(k+.5)/n),g=ground(x,z)-L.y,[u,v]=L.uv(x-L.x,z-L.z);L.box(l/n+.02,h+.6,.2,u,g-.6,v,col,C.enduit,A);L.box(l/n+.02,.12,.32,u,g+h,v,'#d8d1bf',C.beton,A);L.box(l/n+.02,1,.24,u,g-.6,v,bas,C.beton,A)}const nx=(b[1]-a[1])/l*.12,nz=-(b[0]-a[0])/l*.12;murs.push([a[0]+nx,a[1]+nz,b[0]+nx,b[1]+nz,b[0]-nx,b[1]-nz,a[0]-nx,a[1]-nz])}};
 
+  return{aile,fondre,plat,R4,trait,cercle,mat,cloture,portail:(...a)=>portail(...a)};
+  // portail : (x,z), direction de sortie f, largeur
+  function portail(L,x,z,f,w,nom,{pilier,code,porte,arche,h=3.3}){const g=ground(x,z)-L.y,[u,v]=L.uv(x-L.x,z-L.z),r=f-L.f,c=Math.cos(r),s=Math.sin(r),at=(a,b)=>[u+a*c+b*s,v-a*s+b*c];for(const e of[-1,1]){const[a,b]=at(e*(w/2+.55),0);L.box(1.1,h+.9,1.1,a,g-.6,b,pilier,code,r);L.box(1.35,.18,1.35,a,g+h+.3,b,'#d9d4c6',C.beton,r);const m=L.monde(a,b);murs.push([m[0]-.55,m[1]-.55,m[0]+.55,m[1]-.55,m[0]+.55,m[1]+.55,m[0]-.55,m[1]+.55]);
+      // battant ouvert vers l'interieur
+      const[a2,b2]=at(e*(w/2-.05),-1.5);L.box(.07,2.4,2.9,a2,g+.08,b2,porte,C.laque,r);for(const y of[.5,1.3,2.1]){const[a3,b3]=at(e*(w/2-.1),-1.5);L.box(.05,.07,2.8,a3,g+y,b3,'#dfe6ea',C.laque,r)}}
+    const[a,b]=at(0,0);L.box(w+2.2,.95,.25,a,g+h+.55,b,arche,C.laque,r);texte(L,nom,Math.min(w+1.6,nom.length*.36),.62,a+s*.16,g+h+1.03,b+c*.16,{ry:r,fg:'#ffffff'})}
+}
+export function ecoles(o){const{Lieu,T,Bx,Cy,C,texte,sols:lesSols,murs,arcade,drapeaux}=o,G={...C,herbe:10,piste:12,terre:13},{aile,fondre,plat,R4,trait,cercle,mat,cloture,portail}=outilsAile(o);
   // ---------- lycee : longues ailes de trois niveaux, bleu clair, piste en terre et plateau de beton en contrebas
   function lycee(){const c={mur:'#c3d6df',poteau:'#e6ebea',garde:'#2d6da3',porte:'#2a639a'};const L=aile(LYC[0],{...c,n:3,s:-1,toit:'#8fae86'});
     fondre(L,aile(LYC[1],{...c,n:2,s:1,toit:'#d9c396',mur:'#dcd9cc'}),aile(LYC[2],{...c,n:1,s:-1,toit:'#6d4a3b',mur:'#d5d2c5'}),aile(LYC[3],{...c,n:3,s:-1,toit:'#ddd5c1'}),aile(LYC[4],{...c,n:1,s:-1,toit:'#cfc8bb',mur:'#d9d6ca'}));
@@ -58,11 +66,6 @@ export function ecoles(o){const{Lieu,T,Bx,Cy,C,texte,sols:lesSols,murs,arcade,dr
     portail(L,-592.5,812,Math.atan2(.97,.25),7,'LYCÉE SAÏD MOHAMED CHEIKH',{pilier:'#2b2a2a',code:C.lave,porte:'#2466a8',arche:'#1f5fa6'});
     const k=mat(L,-640,840);drapeaux.push({m:L.B.clone().multiply(T(k[0]+.95,k[1],k[2])),h:1.1});
     L.zones=[[-770,735,-690,735,-690,850,-770,850]];L.pose=[-640,858,0];L.pose[2]=Math.atan2(-670-L.pose[0],838-L.pose[1]);return L}
-  // portail : (x,z), direction de sortie f, largeur
-  function portail(L,x,z,f,w,nom,{pilier,code,porte,arche,h=3.3}){const g=ground(x,z)-L.y,[u,v]=L.uv(x-L.x,z-L.z),r=f-L.f,c=Math.cos(r),s=Math.sin(r),at=(a,b)=>[u+a*c+b*s,v-a*s+b*c];for(const e of[-1,1]){const[a,b]=at(e*(w/2+.55),0);L.box(1.1,h+.9,1.1,a,g-.6,b,pilier,code,r);L.box(1.35,.18,1.35,a,g+h+.3,b,'#d9d4c6',C.beton,r);const m=L.monde(a,b);murs.push([m[0]-.55,m[1]-.55,m[0]+.55,m[1]-.55,m[0]+.55,m[1]+.55,m[0]-.55,m[1]+.55]);
-      // battant ouvert vers l'interieur
-      const[a2,b2]=at(e*(w/2-.05),-1.5);L.box(.07,2.4,2.9,a2,g+.08,b2,porte,C.laque,r);for(const y of[.5,1.3,2.1]){const[a3,b3]=at(e*(w/2-.1),-1.5);L.box(.05,.07,2.8,a3,g+y,b3,'#dfe6ea',C.laque,r)}}
-    const[a,b]=at(0,0);L.box(w+2.2,.95,.25,a,g+h+.55,b,arche,C.laque,r);texte(L,nom,Math.min(w+1.6,nom.length*.36),.62,a+s*.16,g+h+1.03,b+c*.16,{ry:r,fg:'#ffffff'})}
   // ---------- GSFA : blanc, deux niveaux, arcs a l'etage, garde-corps bleu-vert, cour plantee
   function gsfa(){const c={mur:'#efeee8',poteau:'#f6f5f0',garde:'#2f8d8d',porte:'#2f7f80',arcs:true,n:2};const L=aile(GSF[2],{...c,s:-1,toit:'#e4e7df'});fondre(L,aile(GSF[0],{...c,s:1,toit:'#cfd3a4'}),aile(GSF[1],{...c,s:-1,toit:'#cdd1a2'}),aile([-747,1310.7,-727,1312.9,20],{...c,arcs:false,n:1,he:4.6,galerie:.3,s:1,toit:'#b9c9b4',pente:.1}),aile([-661.2,1293.5,-663.8,1316.4,10.4],{...c,arcs:false,n:1,s:1,plat:true,toit:'#8f8c84'}));
     plat(COUR,R4(-22,-17,24,16),.03,'#6f6c66',G.terre);cloture(L,[[-653.3,1288.5],[-652.6,1292.3],0,[-651.6,1300.2],[-650.2,1323]],{col:'#eceae2'});portail(L,-652.1,1296.2,Math.atan2(.993,-.11),5.6,'G.S.F.A',{pilier:'#efeee8',code:C.enduit,porte:'#2f8d8d',arche:'#2f7f80',h:2.9});

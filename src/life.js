@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {bord,pres as aQuai} from './quai.js';
+import {BUS,PARASOLS,ATTENTE} from './nord.js';
 import {W,ground,rng,pick,clamp,lerp,kindAt,occAt,inPoly,Hash} from './util.js';
 import {leafTex} from './textures.js';
 import {roads,at,nodes,key,nearRoad,buildings,roadHash,mats,U} from './city.js';
@@ -9,7 +10,7 @@ import {commun} from './fx.js';
 import {auto,MODELES} from './vehicules.js';
 import {Kit,T,boutre,lampadaire} from './modeles.js';
 import {homme,jeune,femme,porteuse,reserver,ecrire} from './corps.js';
-import {allure,vide,foulee} from './allure.js';
+import {allure,vide,foulee,debout} from './allure.js';
 export {Kit,T};
 // ---- petites pieces fusionnees, avec couleur par sommet
 const Bx=(a,b,c)=>new THREE.BoxGeometry(a,b,c),Cy=(a,b,h,n=6)=>new THREE.CylinderGeometry(a,b,h,n,1);
@@ -117,6 +118,7 @@ export function buildProps(scene){const r=rng(99),o={};
   // etal sous un grand parasol
   const U=new Kit;U.add(Bx(1.7,.08,1.1),'#8a6a48',T(0,.62,0));for(const x of[-.75,.75])for(const z of[-.45,.45])U.add(Bx(.06,.62,.06),'#6b5036',T(x,.31,z));for(let i=0;i<12;i++)U.add(new THREE.IcosahedronGeometry(.12+gr()*.07,0),pick(gr,fr),T(-.66+(i%4)*.44,.76,-.32+(i/4|0)*.32));U.add(Cy(.03,.03,2.3,5),'#77706a',T(.2,1.15,-.75));U.add(new THREE.ConeGeometry(1.55,.52,8,1,true),'#ffffff',T(.2,2.35,-.35,.1));U.add(new THREE.ConeGeometry(1.54,.5,8,1,true).scale(-1,1,1),'#b9b9b9',T(.2,2.33,-.35,.1));for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4;U.add(Bx(1.17,.2,.02),i%2?'#ffffff':'#d8d4c8',T(.2+Math.sin(a)*1.43,2.02-Math.cos(a)*.1,-.35+Math.cos(a)*1.43,0,a))}const paras=new Pool(scene,U.geo(),80,150);
   for(const[k,n,x,z]of W.pois){if(k!=='m')continue;const big=/volo/i.test(n)?240:/march/i.test(n)?50:16,R=big>100?105:55;for(let i=0,c=0;i<big*14&&c<big;i++){const a=r()*6.28,d=8+Math.sqrt(r())*R,X=x+Math.cos(a)*d,Z=z+Math.sin(a)*d;if(occAt(X,Z)&3)continue;const q=nearRoad(X,Z,26,2);if(!q||q.d<q.s.w/2+1.5)continue;const pa=r()<.45,an=Math.atan2(q.x-X,q.z-Z);obstacle({x:X,z:Z,a:an,hx:pa?.85:1.05,hz:.55});(pa?paras:stalls).put(X,ground(X,Z),Z,an,1,pick(r,['#3f7fc0','#e06a3a','#f1ead6','#3f9a6a','#e2c43e','#c9405a','#e8e4da']));c++}}
+  for(const q of BUS)flotte.garer(q.n,q.x,q.z,q.a,new THREE.Color(q.col));for(const[x,z]of PARASOLS){const an=r()*6.28;obstacle({x,z,a:an,hx:.85,hz:.55});paras.put(x,ground(x,z),z,an,1,pick(r,['#f1ead6','#e8d9b0','#d9b98a','#e6c8a0','#f3f0e4','#c98f6a']))}
   const boats=new Pool(scene,boat(),60,700,false);boats.boat=true;for(let i=0,c=0;i<9000&&c<150;i++){const a=r()*6.28,d=Math.sqrt(r())*(i<2500?330:3800),x=(i<2500?-150:-300)+Math.cos(a)*d,z=(i<2500?-60:0)+Math.sin(a)*d,h=ground(x,z);if(h>-.9||h<-(i<2500?6:3))continue;if(aQuai(x,z)&&Math.abs(bord(x,z).d)<6)continue;const ba=r()*6.28,be=.8+r()*.5;obstacle({x,z,a:ba,hx:.62*be,hz:2.9*be});boats.put(x,0,z,ba,be,pick(r,['#f3f1ea','#3d86b8','#e8c94a','#c9493a','#4ba08a','#f3f1ea']));c++}
   // citernes du port, jetees
   const D=new Kit;for(const[x,z,q]of W.tanks)D.add(Cy(q,q,8,20),'#e4e4de',T(x,ground(x,z)+3.6,z));for(const p of W.piers)for(let i=2;i<p.length;i+=2){const l=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]);if(l>1)D.add(Bx(3.4,3.2,l+2),'#a29d92',T((p[i]+p[i-2])/2,.35,(p[i+1]+p[i-1])/2,0,Math.atan2(p[i]-p[i-2],p[i+1]-p[i-1])))}
@@ -132,6 +134,8 @@ export function onSlope(x,z,a,h,L=1.25,w=.74){const s=Math.sin(a),c=Math.cos(a),
 const ROULENT=['puce','safari','puce','mina','doyen','ravi','safari','puce','mbeba','kapu','puce','safari','mina','doyen','ravi','puce','safari','tigri','mbeba','puce','mina','safari','doyen','kapu','ravi'];
 export class Traffic{
   constructor(scene){this.r=rng(17);this.cars=[];this.ppl=[];const mk=(g,n)=>{const m=new THREE.InstancedMesh(g,mats.gens,n);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.customDepthMaterial=mats.gensOmbre;m.lig=reserver(n);g.setAttribute('iP',new THREE.InstancedBufferAttribute(Float32Array.from({length:n},(_,i)=>m.lig+i),1));scene.add(m);return m};
+    // ceux qui attendent, debout (gare, lieux) : on montre les plus proches
+    this.mf=[mk(homme(),7),mk(jeune(),7),mk(femme(),9)];this.fig=ATTENTE.map(([x,z,a,t],i)=>({x,z,a,t,s:.3+i*.37,col:new THREE.Color(pick(this.r,t===0?['#f6f3ea','#e2dccb','#cdd6d8']:t===1?SHIRT:CLOTH))}));for(const f of this.fig)obstacle({x:f.x,z:f.z,r:.28});
     this.mp=[mk(homme(),14),mk(jeune(),18),mk(femme(),18),mk(porteuse(),6)];
     ROULENT.forEach((n,i)=>{const o=MODELES[n];this.cars.push({car:true,n,i,col:couleur(this.r),hx:o.w/2,hz:o.L/2,L:o.L/2-.75,w:o.w/2-.12,x:1e6,z:1e6})});
     this.mp.forEach((m,t)=>{for(let i=0;i<m.count;i++){this.ppl.push({m,i,t,k:this.r()*.4,x:1e6,z:1e6});m.setColorAt(i,_c.set(t===0?pick(this.r,['#f6f3ea','#f6f3ea','#e2dccb','#cdd6d8']):pick(this.r,t===1?SHIRT:CLOTH)))}})}
@@ -174,7 +178,10 @@ export class Traffic{
       at(c.R,c.s,o);let d=clamp(c.R.w*.25,1.05,1.9)+(c.ev||0);if(c.ev>0&&occAt(o.x-o.dz*c.dir*(d+1),o.z+o.dx*c.dir*(d+1))&1)d-=c.ev;const tx=o.x-o.dz*c.dir*d,tz=o.z+o.dx*c.dir*d,ta=Math.atan2(o.dx*c.dir,o.dz*c.dir);
       if(c.x>1e5||Math.hypot(tx-c.x,tz-c.z)>14){c.x=tx;c.z=tz;c.a=ta}const k=1-Math.exp(-5*dt);c.x+=(tx-c.x)*k;c.z+=(tz-c.z)*k;c.a+=Math.atan2(Math.sin(ta-c.a),Math.cos(ta-c.a))*k}
     flotte.trace(x,z,this.cars);
-    for(const p of this.ppl)this.passant(p,dt,x,z,bike,first);
+    for(const p of this.ppl)this.passant(p,dt,x,z,bike,first);this.attendre(x,z,this.figT=(this.figT||0)+dt);
     for(const m of this.mp)m.instanceMatrix.needsUpdate=true}
+  attendre(x,z,t){const pr=[];for(const f of this.fig){const d=Math.hypot(f.x-x,f.z-z);if(d<110)pr.push([d,f])}for(const m of this.mf)m.count=0;if(!pr.length)return;pr.sort((a,b)=>a[0]-b[0]);
+    for(const[d,f]of pr){const m=this.mf[f.t],i=m.count;if(i>=(f.t===2?9:7))continue;m.count++;m.setMatrixAt(i,fM.compose(fV.set(f.x,ground(f.x,f.z)+.06,f.z),fQ.setFromAxisAngle(fY,f.a),fS.setScalar(.95+(f.s%1)*.08)));m.setColorAt(i,f.col);if(d<45||(this.img|0)%3===0||f.ip!==i)ecrire(m.lig+i,debout(Po,t+f.s*9,f.s));f.ip=i}
+    for(const m of this.mf){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
 }
-const O={},Po=vide();
+const O={},Po=vide(),fM=new THREE.Matrix4(),fV=new THREE.Vector3(),fQ=new THREE.Quaternion(),fS=new THREE.Vector3(),fY=new THREE.Vector3(0,1,0);

@@ -105,7 +105,7 @@ float pud=uMouille*smoothstep(.5,.62,n5+n2*.2);vec2 rv=vec2(0.);if(uPluie>.02&&d
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vP;varying vec3 vNo;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;vK=uv;vNo=normal;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vP;varying vec3 vNo;uniform sampler2D uN;'+FX_GLSL).replace('#include <color_fragment>',MONU);
     tail(s,'float dm=length(vViewPosition);if(uFxRelief>0.&&bh!=0.)normal=bumpN(-vViewPosition,normal,bh*(1.-smoothstep(20.,80.,dm)),uFxRelief);');
-    commun(s,'vP',{emis:'if(k>6.5&&k<7.5)totalEmissiveRadiance+=vColor*vec3(1.,.66,.34)*uNuit*(.34+.3*smoothstep(4.5,.5,mod(hh,4.)));if(k>1.5&&k<2.5)totalEmissiveRadiance+=mix(vec3(1.,.62,.3),vec3(.8,.92,1.),step(.6,fract(al*7.)))*step(.6,al)*uNuit*.5;'})}}
+    commun(s,'vP',{emis:'if(k>13.5)totalEmissiveRadiance+=vColor*(k>14.5?.17:1.15);if(k>6.5&&k<7.5)totalEmissiveRadiance+=vColor*vec3(1.,.66,.34)*uNuit*(.34+.3*smoothstep(4.5,.5,mod(hh,4.)));if(k>1.5&&k<2.5)totalEmissiveRadiance+=mix(vec3(1.,.62,.3),vec3(.8,.92,1.),step(.6,fract(al*7.)))*step(.6,al)*uNuit*.5;'})}}
   mats.solid=objets(STD,false);mats.gens=objets(STD,true);mats.ecrit=t=>{const e=new THREE.MeshLambertMaterial({map:t,transparent:true,alphaTest:.3,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});e.onBeforeCompile=s=>commun(s,null,{emis:'totalEmissiveRadiance+=diffuseColor.rgb*uNuit*.3;'});return e};mats.gensOmbre=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});mats.gensOmbre.onBeforeCompile=s=>{s.uniforms.uPose=uPose;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+POSE_GLSL).replace('#include <begin_vertex>','vec3 transformed=position;vec3 nul=vec3(0.,1.,0.);articuler(transformed,nul);')};
 }
 // lieux connus : la matiere vient du code uv.x (voir C dans monuments.js), uv.y = altitude du sol
@@ -123,6 +123,7 @@ else if(k<9.5){c*=.7+.5*n1;fR=.05;fM=.1;}
 else if(k<10.5){float hb=(texture2D(uN,vP.xz*1.7).r+texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.73).r)*.5,pr=1.-smoothstep(10.,50.,length(vViewPosition));c*=.86+.24*ng+(hb-.5)*.7*pr;bh=hb*.02;fR=.95;}
 else if(k<11.5){float qs=fract(u*2.),ds=1.-smoothstep(25.,90.,length(vViewPosition));c*=mix(.86,mix(.35,1.,smoothstep(.04,.1,qs)*smoothstep(.96,.9,qs)),ds)*(plat>.5?.82:1.);fR=.42;}
 else if(k<12.5){float gr=texture2D(uN,vP.xz*5.).r;c*=.9+.12*ng+(gr-.5)*.22*(1.-smoothstep(4.,20.,length(vViewPosition)));bh=gr*.004;fR=mix(.85,.3,uMouille);}
+else if(k>13.5){c*=k>14.5?.9+.14*n1:1.;fR=k>14.5&&plat>.5&&hh<.3?.3:.8;}
 else{float gt=(texture2D(uN,vP.xz*2.3).r+texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.61).r)*.5;c*=.86+.3*ng+(gt-.5)*.75*(1.-smoothstep(15.,70.,length(vViewPosition))*.6);c=mix(c,c*vec3(1.22,.97,.76),smoothstep(.42,.72,texture2D(uN,vP.xz*.012+.37).g)*.7);c=mix(c,c*vec3(.72,.74,.76),smoothstep(.55,.75,n1)*.5);bh=gt*.015;fR=mix(.98,.45,uMouille);}
 diffuseColor.rgb*=c;`;
 // objets, voitures, gens : le code de matiere est dans uv.x (voir modeles.js)

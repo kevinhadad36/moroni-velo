@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {W,ground,clamp,lerp,rng,inPoly,occPoly,occDisc,Hash} from './util.js';
 import {Kit} from './modeles.js';
 import {creerQuai,batirQuai} from './quai.js';
+import {hotel,aplanirHotel,libererHotel,ZONES_HOTEL} from './hotel.js';
 import {ecoles,aplanirEcoles,libererEcoles,ZONES_ECOLES} from './ecoles.js';
 import {stades,aplanirStades,libererStades,ZONES_STADES} from './stades.js';
 export const C={enduit:0,lave:1,vitre:2,tole:3,pave:4,panneau:5,beton:6,interieur:7,laque:8,eau:9};
@@ -26,7 +27,7 @@ const PPL=[-534.1,1563.4,-545.6,1654.2,-593.1,1650.1,-580.7,1552.7];
 const HOP=[333.2,-1013.6,215.5,-1052.6,196.4,-996.1,314,-956.8];
 const VOLO=[444.9,-1307.7,461.4,-1370.2,539.6,-1344.5,517.6,-1283.9];
 const PLACE=[16.8,22.9,34.2,22.2,36.1,47.3,23.2,51.4,14.9,49.6];
-const ZONES=[MOSQ,BADJ,GRANDE,SALM,BIC,BCC,JUST,MUSEE,PPL,HOP,VOLO,...ZONES_STADES,...ZONES_ECOLES];
+const ZONES=[MOSQ,BADJ,GRANDE,SALM,BIC,BCC,JUST,MUSEE,PPL,HOP,VOLO,...ZONES_STADES,...ZONES_ECOLES,...ZONES_HOTEL];
 const cen=p=>{let x=0,z=0;for(let i=0;i<p.length;i+=2){x+=p[i];z+=p[i+1]}return[x*2/p.length,z*2/p.length]};
 const bb=p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}return[a,b,c,d]};
 const large=(p,k)=>{const[x,z]=cen(p);return p.map((v,i)=>i%2?z+(v-z)*k:x+(v-x)*k)};
@@ -37,7 +38,7 @@ export const estMonument=p=>p.monu===true;
 // La carte du relief (30 m) fait monter le bord de mer beaucoup trop vite : on aplanit autour de la mosquee et de la place, avant tout le reste
 export function aplanir(){const f=(cx,cz,r0,r1,h)=>{for(let j=0;j<W.nz;j++)for(let i=0;i<W.nx;i++){const x=W.x0+i*W.cell,z=W.z0+j*W.cell,d=Math.hypot(x-cx,z-cz);if(d>r1)continue;const k=j*W.nx+i;if(W.H[k]<1.2)continue;let t=clamp((d-r0)/(r1-r0),0,1);t=t*t*(3-2*t);W.H[k]=lerp(h(x,z),W.H[k],t)}};
   f(16,24,44,96,(x,z)=>3.3+clamp((z+12)*.045,0,4)+clamp((x-20)*.02,0,1));
-  f(400,58,34,80,()=>34.4);aplanirStades();aplanirEcoles();creerQuai()}
+  f(400,58,34,80,()=>34.4);aplanirStades();aplanirEcoles();aplanirHotel();creerQuai()}
 
 // ---------- outils
 class Lieu{
@@ -263,16 +264,17 @@ function fini(L){for(const[K,det]of[[L.K,0],[L.D,1]]){if(!K.p.length)continue;co
 export const lieux={};
 // pose les murs (collisions) : a appeler avant la ville, pour que les arbres et les voitures les evitent. buildings : index des contours
 export function* construire(scene,mats,villes,buildings,landmarks){scn=scene;mt=mats;vil=villes;
-  for(const[n,f]of Object.entries({ancienne,grande,badjanani,salmata,banqueFrance,banqueCentrale,justice,musee,palaisPeuple,hopital,volo,kavhiridjewo,places,...stades({Lieu,T,Bx,Cy,C,forme,texte,sols:()=>sols||(sols=new Kit),sol,murs,lampes,balustrade}),...ecoles({Lieu,T,Bx,Cy,C,texte,sols:()=>sols||(sols=new Kit),murs,arcade,drapeaux})})){const L=fini(f());L.cx=L.x;L.cz=L.z;L.p=L.poly;lieux[n]=L;if(L.k)landmarks.push(L);yield n}
+  for(const[n,f]of Object.entries({ancienne,grande,badjanani,salmata,banqueFrance,banqueCentrale,justice,musee,palaisPeuple,hopital,volo,kavhiridjewo,places,...stades({Lieu,T,Bx,Cy,C,forme,texte,sols:()=>sols||(sols=new Kit),sol,murs,lampes,balustrade}),...ecoles({Lieu,T,Bx,Cy,C,texte,sols:()=>sols||(sols=new Kit),murs,arcade,drapeaux}),...hotel({Lieu,T,Bx,Cy,C:{...C,terre:13},texte,sols:()=>sols||(sols=new Kit),murs,arcade,lampes,sol})})){const L=fini(f());L.cx=L.x;L.cz=L.z;L.p=L.poly;lieux[n]=L;if(L.k)landmarks.push(L);yield n}
   for(const p of murs){p.monu=true;const b=bb(p);buildings.add(p,b[0],b[1],b[2],b[3]);if((b[2]-b[0])*(b[3]-b[1])>30)occPoly(p)}
   {const h=lieux.volo.halle,b=bb(h);for(let x=b[0];x<b[2];x+=3)for(let z=b[1];z<b[3];z+=3)if(inPoly(h,x,z))occDisc(x,z,1,4)} // 4 : pas d'arbre, mais on y roule et on y vend
-  libererStades(Object.values(lieux));libererEcoles(Object.values(lieux));batirQuai(scene,mats,buildings);
+  libererStades(Object.values(lieux));libererEcoles(Object.values(lieux));libererHotel();batirQuai(scene,mats,buildings);
   if(sols){const m=new THREE.Mesh(sols.geo(),mats.monuSol);m.receiveShadow=true;m.renderOrder=-2;m.matrixAutoUpdate=false;scene.add(m)}
   // ecriteaux et drapeaux : une seule image
-  const c=document.createElement('canvas');c.width=1024;c.height=2048;const g=c.getContext('2d'),pos=[],uv=[],nor=[],idx=[];let y=0;const N=new THREE.Vector3(),Q=new THREE.Vector3();
+  const TH=4096,c=document.createElement('canvas');c.width=1024;c.height=TH;const g=c.getContext('2d'),pos=[],uv=[],nor=[],idx=[];let y=0;const N=new THREE.Vector3(),Q=new THREE.Vector3();
   const plan=(m,w,h,u0,v0,u1,v1,on=0)=>{const n=on?8:1,b=pos.length/3;N.set(0,0,1).transformDirection(m);for(let i=0;i<=n;i++)for(const s of[-1,1]){const t=i/n,ond=on?Math.sin(t*7)*on*t:0;Q.set((t-.5)*w,s*h/2-(on?t*t*.12*h:0),ond).applyMatrix4(m);pos.push(Q.x,Q.y,Q.z);uv.push(u0+(u1-u0)*t,s<0?v0:v1);nor.push(N.x,N.y+.15,N.z)}for(let i=0;i<n;i++){const o=b+i*2;idx.push(o,o+2,o+1,o+1,o+2,o+3)}};
-  for(const t of textes){const k=Math.min(1020/t.w,150/t.h),pw=t.w*k,ph=t.h*k;if(t.bg){g.fillStyle=t.bg;g.fillRect(0,y,pw,ph)}g.fillStyle=t.fg;g.textAlign='center';g.textBaseline='middle';const lh=ph/t.t.length;t.t.forEach((s,i)=>{let f=lh*.8;g.font=`700 ${f}px "Segoe UI",Tahoma,Arial,sans-serif`;const m=g.measureText(s).width;if(m>pw*.95){f*=pw*.95/m;g.font=`700 ${f}px "Segoe UI",Tahoma,Arial,sans-serif`}g.fillText(s,pw/2,y+lh*(i+.54))});plan(t.m,t.w,t.h,1/1024,1-(y+ph-1)/2048,(pw-1)/1024,1-(y+1)/2048);y+=Math.ceil(ph)+6}
-  {const w=300,h=180;y=2048-h-4;['#ffc61e','#ffffff','#ce1126','#3a75c4'].forEach((q,i)=>{g.fillStyle=q;g.fillRect(0,y+i*h/4,w,h/4+1)});g.fillStyle='#3d8e33';g.beginPath();g.moveTo(0,y);g.lineTo(w*.5,y+h/2);g.lineTo(0,y+h);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(44,y+h/2,33,0,7);g.fill();g.fillStyle='#3d8e33';g.beginPath();g.arc(58,y+h/2,31,0,7);g.fill();g.fillStyle='#fff';for(let i=0;i<4;i++){g.beginPath();for(let k=0;k<10;k++){const R=k%2?2.8:7,a=k*Math.PI/5-P2;g.lineTo(62+Math.cos(a)*R,y+h/2-22.5+i*15+Math.sin(a)*R)}g.fill()}
-   for(const d of drapeaux)plan(d.m,d.h*1.67,d.h,0,1-(y+h)/2048,w/1024,1-y/2048,.22)}
+  for(const t of textes){const k=Math.min(1020/t.w,112/t.h),pw=t.w*k,ph=t.h*k;if(t.bg){g.fillStyle=t.bg;g.fillRect(0,y,pw,ph)}g.fillStyle=t.fg;g.textAlign='center';g.textBaseline='middle';const lh=ph/t.t.length;t.t.forEach((s,i)=>{let f=lh*.8;g.font=`700 ${f}px "Segoe UI",Tahoma,Arial,sans-serif`;const m=g.measureText(s).width;if(m>pw*.95){f*=pw*.95/m;g.font=`700 ${f}px "Segoe UI",Tahoma,Arial,sans-serif`}g.fillText(s,pw/2,y+lh*(i+.54))});plan(t.m,t.w,t.h,1/1024,1-(y+ph-1)/TH,(pw-1)/1024,1-(y+1)/TH);y+=Math.ceil(ph)+6}
+  if(y>TH-190)console.warn('planche des textes pleine',y);
+  {const w=300,h=180;y=TH-h-4;['#ffc61e','#ffffff','#ce1126','#3a75c4'].forEach((q,i)=>{g.fillStyle=q;g.fillRect(0,y+i*h/4,w,h/4+1)});g.fillStyle='#3d8e33';g.beginPath();g.moveTo(0,y);g.lineTo(w*.5,y+h/2);g.lineTo(0,y+h);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(44,y+h/2,33,0,7);g.fill();g.fillStyle='#3d8e33';g.beginPath();g.arc(58,y+h/2,31,0,7);g.fill();g.fillStyle='#fff';for(let i=0;i<4;i++){g.beginPath();for(let k=0;k<10;k++){const R=k%2?2.8:7,a=k*Math.PI/5-P2;g.lineTo(62+Math.cos(a)*R,y+h/2-22.5+i*15+Math.sin(a)*R)}g.fill()}
+   for(const d of drapeaux)plan(d.m,d.h*1.67,d.h,0,1-(y+h)/TH,w/1024,1-y/TH,.22)}
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));G.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));G.setIndex(idx);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const m=new THREE.Mesh(G,mats.ecrit(t));m.matrixAutoUpdate=false;scene.add(m);yield 'textes'}
 export const lampesLieux=lampes;
