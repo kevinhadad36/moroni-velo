@@ -45,7 +45,7 @@ const VC='varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat
 export function creerCiel(){const ct=cloudTex(),un=()=>({uC:f(ct),uT:U.time,uS:{value:SUN},uZ:C.Z,uM:C.M,uH:C.H,uSc:C.S,uG:C.G,uNt:FXU.nuit,uGr:C.gris,uDi:C.disque});
   const mk=e=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:un(),vertexShader:VC,fragmentShader:CIEL(e)}));o.frustumCulled=false;o.renderOrder=-10;return o};
   const ciel=mk(false);ciel.userData.env=mk(true);return ciel}
-export function creerMer(){
+export function creerMer(lac){
   const d=new Uint16Array(W.nx*W.nz);for(let i=0;i<d.length;i++)d[i]=THREE.DataUtils.toHalfFloat(W.quai?W.quai.prof(i):W.H[i]);const t=new THREE.DataTexture(d,W.nx,W.nz,THREE.RedFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
   const m=new THREE.ShaderMaterial({uniforms:{uN:U.noise,uT:U.time,uD:f(t),uS:{value:SUN},uH:C.H,uM:C.M,uSc:C.S,uJ:C.jour,uGr:C.gris,uAir:FXU.air,uNt:FXU.nuit,uRef:FXU.ref,uRefM:FXU.refM,uRefY:FXU.refY,uRefOn:FXU.refOn,uB:{value:new THREE.Vector4(W.x0-8,W.z0-8,W.nx*W.cell,W.nz*W.cell)}},
     vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
@@ -69,7 +69,8 @@ fo+=smoothstep(.72,.86,w*.6+big*.5+w2*.12)*.35*f*smoothstep(900.,200.,D);c=mix(c
 float fS=max(dot(-v,uS),0.);c=mix(c,uH+uSc*(pow(fS,5.)*.16+pow(fS,40.)*.2),1.-exp(-D*uAir));gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-}`});const o=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),m);o.scale.set(9e4,1,9e4);o.frustumCulled=false;return o}
+}`});if(lac){/* lac de montagne : la meme eau, sans maree ni reflet de la mer */m.uniforms={...m.uniforms,uRefOn:{value:0}};m.fragmentShader=m.fragmentShader.replace('float dep=40.;','float dep=2.4;').replace('dep=-texture2D(uD,q).r;','dep=2.4;').replace('min(fr,.85)','min(fr,.38)');const s=new THREE.Shape(),P=lac[1];for(let i=0;i<P.length;i+=2)i?s.lineTo(P[i],-P[i+1]):s.moveTo(P[i],-P[i+1]);const o=new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(-Math.PI/2),m);o.position.y=lac[0];return o}
+  const o=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),m);o.scale.set(9e4,1,9e4);o.frustumCulled=false;return o}
 
 export function initAmbiance({renderer,scene,camera,sun,hemi,ciel}){
   let heure=9,pluie=0,cible=0,tPluie=150+Math.random()*200,mouille=0,tSoleil=9,premier=true;const pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene();es.add(ciel.userData.env);

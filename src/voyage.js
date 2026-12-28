@@ -10,9 +10,9 @@ export function initVoyage({S,eco,garage,toast,lieux}){
   const ILES={ngazidja:'Ngazidja',ndzuwani:'Ndzuwani',mwali:'Mwali'},port=MORONI?PORT:REG.port;
   // une seule region d'arrivee par ile : la premiere de la liste qui a un port
   const iles=()=>Object.keys(ILES).filter(i=>i!==REG.ile).map(i=>LISTE.find(l=>l.ile===i&&(l.port||l.id==='moroni'))).filter(Boolean);
-  function traversee(){eco.page('Le bateau des îles',(p,{el,btn})=>{const e=eco.etat(),c=2500;p.append(el('p',{textContent:`Tu as ${eco.kmf(e.argent)}. La traversée coûte ${eco.kmf(c)}, ton véhicule compris. Pour revenir, c’est gratuit.`}));
+  function traversee(){eco.page('Le bateau des îles',(p,{el,btn})=>{const e=eco.etat(),c=2500;p.append(el('p',{textContent:`Tu as ${eco.kmf(e.argent)}. ${REG.ile==='ngazidja'?`La traversée coûte ${eco.kmf(c)}, ton véhicule compris. Pour revenir, c’est gratuit.`:'D’ici, la traversée est gratuite, ton véhicule compris.'}`}));
     for(const l of iles()){const q=REG.ile==='ngazidja'?c:0;p.append(el('div',{className:'ecop-l'},el('span',{textContent:`${ILES[l.ile]} (${l.nom})`}),el('small',{textContent:q?eco.kmf(q):'Gratuit'}),btn('Embarquer',()=>{if(q&&!eco.payer(q)){toast('Pas assez d’argent',`La traversée coûte ${eco.kmf(q)}.`);return}eco.fermer();partir(l.id,{veh:S.veh,port:1})},e.argent>=q?'ecop-go':'')))}})}
-  const autres=()=>LISTE.filter(l=>l.id!==ID&&l.ile===REG.ile);
+  const autres=()=>LISTE.filter(l=>l.id!==ID&&l.ile===REG.ile).sort((a,b)=>tarif(REG,a)-tarif(REG,b)||Math.hypot(a.ox-REG.ox,a.oz-REG.oz)-Math.hypot(b.ox-REG.ox,b.oz-REG.oz));
   const occupe=()=>garage.essai||garage.job||garage.jeux&&garage.jeux.jeu;
   function page(){eco.page('Les minibus',(p,{el,btn})=>{const e=eco.etat();p.append(el('p',{textContent:`Tu as ${eco.kmf(e.argent)}. Le minibus t’emmène avec ton véhicule sur le toit ou derrière.`}));
     for(const l of autres()){const c=tarif(REG,l);p.append(el('div',{className:'ecop-l'},el('span',{textContent:l.nom}),el('small',{textContent:eco.kmf(c)}),btn('Partir',()=>{if(!eco.payer(c)){toast('Pas assez d’argent',`Le trajet coûte ${eco.kmf(c)}. Tu peux aussi y aller par la route, c’est gratuit.`);return}eco.fermer();partir(l.id,{veh:S.veh})},e.argent>=c?'ecop-go':'')))}})}

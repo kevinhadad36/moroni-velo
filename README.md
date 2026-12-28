@@ -27,5 +27,7 @@ Jouer : https://kevinhadad36.github.io/moroni-velo/
 
 Rues et bâtiments © les contributeurs OpenStreetMap (ODbL). Relief : Terrain Tiles (Mapzen, SRTM/NASA).
 Les façades ordinaires, les hauteurs non renseignées et la végétation sont inventées ; les lieux connus sont approchés d'après photos.
+- `src/nature.js` : lacs de montagne et crête de rochers du Dos du Dragon (réglés dans `tools/regions.json` : `cretes`, `chemins`, `lacs_mer`, `plus`).
+- Les trois îles : 23 régions dans `public/r/`. Données dans `data/iles/` (non versionnées) : `<ile>_osm.json` (OpenStreetMap, Overpass) et `<ile>_overture.parquet` (Overture Maps 2026-12-16). Liste des régions : `python tools/prepare.py --liste`.
 - `src/regions.js` + `src/voyage.js` : passer d'une région à l'autre (route, minibus à la gare, bateau des îles au port). Chaque région est chargée à neuf, avec la descente depuis le ciel.
 - `src/mer.js` : barque à moteur, jet-ski, dauphins. `src/jeux.js` : courses (inscription gratuite) et foot à 5.

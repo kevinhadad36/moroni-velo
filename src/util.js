@@ -9,7 +9,7 @@ export async function loadWorld(onP){
   let n=0;const st=p=>p.then(v=>(onP(++n/3),v));
   const [d,bin,ile]=await Promise.all([st(get(BASE+CARTE,1)),st(get(BASE+'relief.bin')),st(get(BASE+'ile.json',1))]);
   Object.assign(W,d);W.x1=W.x0+(W.nx-1)*W.cell;W.z1=W.z0+(W.nz-1)*W.cell;
-  const N=W.nx*W.nz,h=new Uint16Array(bin,0,N);W.H=new Float32Array(N);for(let i=0;i<N;i++)W.H[i]=h[i]/40-60;
+  const N=W.nx*W.nz,h=new Uint16Array(bin,0,N);W.H=new Float32Array(N);for(let i=0;i<N;i++)W.H[i]=h[i]/(W.hk||40)-60;
   W.G=new Uint8Array(bin,N*2,N);const o=N*2+N+(N&1);
   const f=new Uint16Array(bin,o,ile.nx*ile.nz);W.ile=ile;ile.H=Float32Array.from(f,v=>v/20-100);
 }

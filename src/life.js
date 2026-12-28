@@ -33,8 +33,8 @@ let vmat,fmat;
 const VC=128;const vcells=new Map(),vnear=new Map(),troncs=new Map();let vscene,GN;
 function plan(i,j){ // liste deterministe des plantes d'un carre
   const r=rng(i*92821^j*68917),x0=i*VC,z0=j*VC,k=kindAt(x0+VC/2,z0+VC/2),L=[];const N=[150,150,210,60,30][k]*1.5;
-  for(let a=0;a<N;a++){const x=x0+r()*VC,z=z0+r()*VC,t=r(),s=.75+r()*.55,ro=r()*6.28,q=r();const g=kindAt(x,z);if(g===4&&q>.12||g===3&&q>.25)continue;if(occAt(x,z)||occAt(x+2,z)||occAt(x-2,z)||occAt(x,z+2)||occAt(x,z-2))continue;const y=ground(x,z);if(y<1.2)continue;const vg=vegAt(x,z);if(vg>=0&&q*.9+.1>(vg-.015)/.09)continue;
-    const wild=g===1||g===2;const sp=wild?(t<.42?0:t<.68?1:t<.82?2:3):(t<.24?0:t<.5?1:t<.7?2:3);L.push([sp,x,y-.1,z,s*(sp===1&&wild?1.25:1),ro,.8+q*.4])}return L}
+  for(let a=0;a<N;a++){const x=x0+r()*VC,z=z0+r()*VC,t=r(),s=.75+r()*.55,ro=r()*6.28,q=r();const g=kindAt(x,z);if(g===4&&q>.12||g===3&&q>.25)continue;if(occAt(x,z)||occAt(x+2,z)||occAt(x-2,z)||occAt(x,z+2)||occAt(x,z-2))continue;const y=ground(x,z);if(y<1.2||W.lacs&&W.lacs.some(l=>inPoly(l[1],x,z))||W.rochers&&W.rochers.some(o=>Math.hypot(o[0]-x,o[1]-z)<34)||W.clairs&&W.clairs.some(o=>Math.hypot(o[0]-x,o[1]-z)<o[2]))continue;const vg=vegAt(x,z);if(vg>=0&&q*.9+.1>(vg-.015)/.09)continue;
+    const wild=g===1||g===2;let sp=wild?(t<.42?0:t<.68?1:t<.82?2:3):(t<.24?0:t<.5?1:t<.7?2:3);/* en montagne : plus de cocotiers ni de bananiers ; plus haut, seulement de la bruyere */if(y>650&&sp!==1&&sp!==3)sp=y<900&&q<.3?sp:1;if(y>1450+t*300)sp=3;L.push([sp,x,y-.1,z,s*(sp===1&&wild?1.25:1),ro,.8+q*.4])}return L}
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color(),Z0=new THREE.Matrix4().makeScale(0,0,0);
 const mat=(l)=>_m.compose(_v.set(l[1],l[2],l[3]),_q.setFromEuler(_e.set(0,l[5],0)),_s.set(l[4],l[4]*(.85+l[6]*.2),l[4]));
 const FAR=.5,HI=6,CI=5.2; // part des plantes visibles de loin ; demi-taille et centre de l'image d'un arbre
@@ -141,7 +141,7 @@ export class Traffic{
     ROULENT.forEach((n,i)=>{const o=MODELES[n];this.cars.push({car:true,n,i,col:couleur(this.r),hx:o.w/2,hz:o.L/2,L:o.L/2-.75,w:o.w/2-.12,x:1e6,z:1e6})});
     this.mp.forEach((m,t)=>{for(let i=0;i<m.count;i++){this.ppl.push({m,i,t,k:this.r()*.4,x:1e6,z:1e6});m.setColorAt(i,_c.set(t===0?pick(this.r,['#f6f3ea','#f6f3ea','#e2dccb','#cdd6d8']):pick(this.r,t===1?SHIRT:CLOTH)))}})}
   spawn(a,x,z,rm,first){const c=this.cand(x,z,rm);a.R=null;if(!c.length)return;
-    for(let k=0;k<10;k++){const s=c[this.r()*c.length|0];if(a.car?s.c>1:s.c>1&&this.r()<.55)continue;const d=Math.hypot(s.ax-x,s.az-z);if(d>rm||d<(first?(a.car?26:5):(a.car?90:55)))continue;const R=s.r,sd=this.r()<.5?1:-1;
+    for(let k=0;k<10;k++){const s=c[this.r()*c.length|0];if(a.car?s.c>1:s.c>1&&this.r()<.55)continue;const d=Math.hypot(s.ax-x,s.az-z);if(d>rm||d<(first?(a.car?26:5):(a.car?90:55)))continue;if(!MORONI){/* du monde pres des maisons, presque personne en pleine nature */if(s.monde===undefined)s.monde=clamp(buildings.near(s.ax+s.dx/2,s.az+s.dz/2,55).size/14,0,1);if(this.r()>(a.car?.25+s.monde:s.monde))continue}const R=s.r,sd=this.r()<.5?1:-1;
       if(!a.car){a.off=this.r();a.stand=this.r()<.2;a.R=R;a.s=clamp(R.cum[s.i]+this.r()*8,0,R.len);a.dir=this.r()<.5?1:-1;a.side=sd;let v=this.voie(a);if(v===null){a.side=-sd;v=this.voie(a)}if(v===null){if(R.c<2){a.R=null;continue}v=Math.max(.3,R.w/2-.3)}a.d=v;a.lat=a.side*v;a.top=.85+this.r()*.6;a.ph=this.r()*7;a.pas=a.ph;a.tr=0;a.fu=null;at(R,a.s,O);a.x=O.x+O.dz*a.lat;a.z=O.z-O.dx*a.lat;a.a=Math.atan2(O.dx*a.dir,O.dz*a.dir);a.vit=0;return}
       a.R=R;a.s=R.cum[s.i];a.dir=sd;a.v=0;a.top=5.5+this.r()*4;a.x=1e6;a.att=a.ev=0;return}}
   cand(x,z,rm){this.ccs=this.ccs||{};const q=this.ccs[rm];if(q&&Math.hypot(x-q.x,z-q.z)<30)return q.l;const l=[...roadHash.near(x,z,rm)];this.ccs[rm]={x,z,l};return l}

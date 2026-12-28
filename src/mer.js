@@ -8,6 +8,7 @@ import {pilote,poignee} from './vehicules.js';
 import {libreMur,obstacles} from './life.js';
 import {bord,pres as presQuai,muret} from './quai.js';
 import {MORONI,REG,voisine} from './regions.js';
+import {nearRoad} from './city.js';
 const Bx=(a,b,c)=>new THREE.BoxGeometry(a,b,c),Cy=(a,b,h,n=10)=>new THREE.CylinderGeometry(a,b,h,n,1),Sp=(r,a=14,b=10)=>new THREE.SphereGeometry(r,a,b),P2=Math.PI/2,ang=a=>Math.atan2(Math.sin(a),Math.cos(a)),r=Math.random;
 // ---------- une bande de coque entre deux lignes de points (des deux cotes a la fois)
 function bande(K,A,B,col,mat,dedans=false){for(const s of[1,-1]){const p=[],ix=[];A.forEach((a,i)=>{p.push(a[0]*s,a[1],a[2],B[i][0]*s,B[i][1],B[i][2]);if(i){const o=i*2-2;(s>0)!==dedans?ix.push(o,o+1,o+2,o+1,o+3,o+2):ix.push(o,o+2,o+1,o+1,o+2,o+3)}});const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();K.piece(g,col,null,mat)}}
@@ -46,7 +47,9 @@ export function initMer({scene,S,keys,entree,toast,eau,collide,changer,son}){con
   const profond=(x,z,p)=>ground(x,z)<-p;
   // ----- ou les bateaux attendent : contre le quai a Moroni, au plus pres du bourg ailleurs
   const ancre=(x0,z0,ec)=>{let b=null,bs=1e9;for(let a=0;a<6.28;a+=.1)for(let d=0;d<700;d+=d<60?2:12){const x=x0+Math.cos(a)*d,z=z0+Math.sin(a)*d;if(x<W.x0+80||x>W.x1-80||z<W.z0+80||z>W.z1-80||!profond(x,z,.95)||d>=bs)continue;if(flot.barque&&Math.hypot(x-flot.barque.x,z-flot.barque.z)<ec)continue;let ok=true;for(let i=0;i<6.28&&ok;i+=.52)if(!profond(x+Math.cos(i)*1.7,z+Math.sin(i)*1.7,.66))ok=false;if(ok&&!obstacles(x,z,4).length){bs=d;b=[x,z]}}return b};
-  const depart=MORONI?[-46,17]:REG.port||REG.depart||[0,0];
+  let depart=MORONI?[-46,17]:REG.port||REG.depart||[0,0];
+  // bourg loin de la mer : les bateaux attendent a la plage la plus proche qu'une route longe
+  if(!MORONI&&!ancre(...depart,0)){let b=null;for(const[R,C]of[[110,2],[320,4]])for(let d=700;d<9000&&!b;d+=60)for(let a=0;a<6.28;a+=60/d){const x=depart[0]+Math.cos(a)*d,z=depart[1]+Math.sin(a)*d;if(x<W.x0+150||x>W.x1-150||z<W.z0+150||z>W.z1-150)continue;const h=ground(x,z);if(h>-6&&h<-.95&&nearRoad(x,z,R,C)){b=[x,z];break}}if(b)depart=b}
   for(const n of['barque','jet']){const q=ancre(...(n==='jet'&&flot.barque?[flot.barque.x,flot.barque.z]:depart),8.5);if(!q)continue;const[x,z]=q,o=n==='barque'?barque():jetski();o.matrixAutoUpdate=true;scene.add(o);let a=0;/* parallele a la cote */{const gx=ground(x+4,z)-ground(x-4,z),gz=ground(x,z+4)-ground(x,z-4);a=Math.atan2(-gz,gx)}flot[n]={n,o,x,z,a,x0:x,z0:z,a0:a,paye:BATEAUX[n].prix===0}}
   const dist=(f,x,z)=>{const V=BATEAUX[f.n],dx=x-f.x,dz=z-f.z,c=Math.cos(f.a),s=Math.sin(f.a),lx=Math.abs(dx*c-dz*s)-V.hx,lz=Math.abs(dx*s+dz*c)-V.hz;return Math.hypot(Math.max(0,lx),Math.max(0,lz))};
   // ----- sillage : deux bandes d'ecume qui s'ecartent, et l'eau blanche du moteur au milieu

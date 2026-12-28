@@ -1,12 +1,626 @@
 {
  "_aide": "s,w,n,e : cadre en degres. o : centre du bourg principal (lat, lon) = origine de la region. ref : point d'origine de l'ile. Lancer : python tools/prepare.py <id>",
  "iles": {
-  "ngazidja": {"ref": [-11.70374, 43.25159], "cadre": [-12000, -42000, 34001, 30001]},
-  "ndzuwani": {"ref": [-12.1667, 44.3994], "cadre": [-30000, -14000, 34001, 40001]},
-  "mwali": {"ref": [-12.2804, 43.7425], "cadre": [-22000, -14000, 24001, 20001]}
+  "ngazidja": {
+   "ref": [
+    -11.70374,
+    43.25159
+   ],
+   "cadre": [
+    -12000,
+    -42000,
+    34001,
+    30001
+   ]
+  },
+  "ndzuwani": {
+   "ref": [
+    -12.1667,
+    44.3994
+   ],
+   "cadre": [
+    -30000,
+    -14000,
+    34001,
+    40001
+   ]
+  },
+  "mwali": {
+   "ref": [
+    -12.2804,
+    43.7425
+   ],
+   "cadre": [
+    -22000,
+    -14000,
+    24001,
+    20001
+   ]
+  }
  },
  "regions": {
-  "moroni": {"nom": "Moroni", "ile": "ngazidja", "cadre": [-11.745, 43.225, -11.665, 43.285], "o": [-11.70374, 43.25159], "osm": "osm.json", "overture": "overture_buildings.parquet"},
-  "essai": {"nom": "Essai nord", "ile": "ngazidja", "cadre": [-11.692, 43.238, -11.665, 43.285], "o": [-11.678, 43.262], "osm": "osm.json", "overture": "overture_buildings.parquet"}
+  "moroni": {
+   "nom": "Moroni",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.745,
+    43.225,
+    -11.665,
+    43.285
+   ],
+   "o": [
+    -11.70374,
+    43.25159
+   ],
+   "osm": "osm.json",
+   "overture": "overture_buildings.parquet"
+  },
+  "essai": {
+   "nom": "Essai nord",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.692,
+    43.238,
+    -11.665,
+    43.285
+   ],
+   "o": [
+    -11.678,
+    43.262
+   ],
+   "osm": "osm.json",
+   "overture": "overture_buildings.parquet"
+  },
+  "fomboni": {
+   "nom": "Fomboni",
+   "ile": "mwali",
+   "cadre": [
+    -12.335,
+    43.685,
+    -12.24,
+    43.8
+   ],
+   "o": [
+    -12.2841,
+    43.7427
+   ],
+   "quai": [
+    -12.2889,
+    43.7574
+   ],
+   "plus": [
+    [
+     "Aérodrome de Mwali",
+     -12.2966,
+     43.7632,
+     "L’avion se pose ici."
+    ]
+   ]
+  },
+  "mutsamudu": {
+   "nom": "Mutsamudu",
+   "ile": "ndzuwani",
+   "cadre": [
+    -12.215,
+    44.355,
+    -12.105,
+    44.46
+   ],
+   "o": [
+    -12.1688,
+    44.3943
+   ],
+   "quai": [
+    -12.1671,
+    44.3935
+   ],
+   "plus": [
+    [
+     "Aéroport d’Ouani",
+     -12.1312,
+     44.4303,
+     "L’aéroport de Ndzuwani."
+    ]
+   ]
+  },
+  "miringoni": {
+   "nom": "Miringoni",
+   "ile": "mwali",
+   "cadre": [
+    -12.335,
+    43.605,
+    -12.24,
+    43.7
+   ],
+   "o": [
+    -12.3023,
+    43.6366
+   ]
+  },
+  "nioumachoua": {
+   "nom": "Nioumachoua",
+   "ile": "mwali",
+   "cadre": [
+    -12.405,
+    43.625,
+    -12.32,
+    43.765
+   ],
+   "o": [
+    -12.3645,
+    43.7179
+   ],
+   "plus": [
+    [
+     "La cascade",
+     -12.3586,
+     43.6742,
+     "Une chute d’eau près de Ndrondroni."
+    ]
+   ]
+  },
+  "itsamia": {
+   "nom": "Itsamia",
+   "ile": "mwali",
+   "cadre": [
+    -12.405,
+    43.755,
+    -12.315,
+    43.885
+   ],
+   "o": [
+    -12.3699,
+    43.8679
+   ],
+   "plus": [
+    [
+     "Plage des tortues",
+     -12.3725,
+     43.8705,
+     "Les tortues viennent y pondre la nuit."
+    ]
+   ]
+  },
+  "jimilime": {
+   "nom": "Jimilimé",
+   "ile": "ndzuwani",
+   "cadre": [
+    -12.205,
+    44.45,
+    -12.075,
+    44.56
+   ],
+   "o": [
+    -12.0974,
+    44.463
+   ]
+  },
+  "tsembehou": {
+   "nom": "Tsembéhou",
+   "ile": "ndzuwani",
+   "cadre": [
+    -12.25,
+    44.425,
+    -12.195,
+    44.55
+   ],
+   "o": [
+    -12.208,
+    44.4671
+   ],
+   "plus": [
+    [
+     "Lac Dzialandzé",
+     -12.2254,
+     44.4321,
+     "Un lac de montagne, dans la forêt."
+    ]
+   ]
+  },
+  "domoni": {
+   "nom": "Domoni",
+   "ile": "ndzuwani",
+   "cadre": [
+    -12.315,
+    44.46,
+    -12.24,
+    44.555
+   ],
+   "o": [
+    -12.259,
+    44.529
+   ]
+  },
+  "mremani": {
+   "nom": "Mrémani",
+   "ile": "ndzuwani",
+   "cadre": [
+    -12.395,
+    44.44,
+    -12.3,
+    44.55
+   ],
+   "o": [
+    -12.312,
+    44.499
+   ]
+  },
+  "moya": {
+   "nom": "Moya",
+   "ile": "ndzuwani",
+   "cadre": [
+    -12.335,
+    44.375,
+    -12.24,
+    44.475
+   ],
+   "o": [
+    -12.31,
+    44.437
+   ]
+  },
+  "sima": {
+   "nom": "Sima",
+   "ile": "ndzuwani",
+   "cadre": [
+    -12.265,
+    44.19,
+    -12.175,
+    44.38
+   ],
+   "o": [
+    -12.1981,
+    44.2733
+   ]
+  },
+  "mitsamiouli": {
+   "nom": "Mitsamiouli",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.45,
+    43.255,
+    -11.345,
+    43.415
+   ],
+   "o": [
+    -11.3893,
+    43.2925
+   ],
+   "plus": [
+    [
+     "Plage de Mitsamiouli",
+     -11.3896,
+     43.2906,
+     "La grande plage du nord."
+    ],
+    [
+     "Le Lac Salé",
+     -11.3763,
+     43.3717,
+     "Un lac d’eau de mer au fond d’un cratère.",
+     {
+      "vers": [
+       -11.3752,
+       43.3729
+      ],
+      "clair": 75
+     }
+    ],
+    [
+     "Le Dos du Dragon",
+     -11.392742,
+     43.399181,
+     "Une crête de rochers dressés comme le dos d’un dragon. Un sentier la suit.",
+     {
+      "vers": [
+       -11.391422,
+       43.400291
+      ],
+      "clair": 30
+     }
+    ]
+   ],
+   "cretes": [
+    {
+     "pts": [
+      [
+       -11.393158,
+       43.39897,
+       30
+      ],
+      [
+       -11.392507,
+       43.399401,
+       33
+      ],
+      [
+       -11.39201,
+       43.399722,
+       31
+      ],
+      [
+       -11.391494,
+       43.400291,
+       27
+      ],
+      [
+       -11.391187,
+       43.400979,
+       24
+      ],
+      [
+       -11.390789,
+       43.401272,
+       17
+      ],
+      [
+       -11.390265,
+       43.401419,
+       8
+      ]
+     ],
+     "large": 58,
+     "rochers": 1,
+     "debut": 70
+    },
+    {
+     "pts": [
+      [
+       -11.391187,
+       43.400979,
+       24
+      ],
+      [
+       -11.391558,
+       43.401529,
+       16
+      ],
+      [
+       -11.39201,
+       43.401988,
+       10
+      ],
+      [
+       -11.392218,
+       43.402318,
+       5
+      ]
+     ],
+     "large": 50,
+     "rochers": 1,
+     "debut": 22
+    }
+   ],
+   "chemins": [
+    {
+     "nom": "Sentier du Dragon",
+     "pts": [
+      [
+       -11.395707,
+       43.396511
+      ],
+      [
+       -11.394857,
+       43.397493
+      ],
+      [
+       -11.394044,
+       43.398318
+      ],
+      [
+       -11.39314,
+       43.398924
+      ],
+      [
+       -11.39248,
+       43.399328
+      ],
+      [
+       -11.391964,
+       43.399658
+      ],
+      [
+       -11.391431,
+       43.400245
+      ],
+      [
+       -11.391124,
+       43.400933
+      ]
+     ]
+    }
+   ],
+   "lacs_mer": [
+    "Lac Salé"
+   ]
+  },
+  "hahaya": {
+   "nom": "Hahaya",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.6,
+    43.245,
+    -11.44,
+    43.345
+   ],
+   "o": [
+    -11.5638,
+    43.2712
+   ],
+   "plus": [
+    [
+     "Aéroport de Hahaya",
+     -11.5252,
+     43.2727,
+     "L’aéroport international."
+    ]
+   ]
+  },
+  "ntsoudjini": {
+   "nom": "Ntsoudjini",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.675,
+    43.245,
+    -11.59,
+    43.345
+   ],
+   "o": [
+    -11.6633,
+    43.2718
+   ]
+  },
+  "mbeni": {
+   "nom": "Mbéni",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.605,
+    43.335,
+    -11.44,
+    43.42
+   ],
+   "o": [
+    -11.506,
+    43.3868
+   ],
+   "plus": [
+    [
+     "Plage de Bouni",
+     -11.486,
+     43.3989,
+     ""
+    ]
+   ]
+  },
+  "koimbani": {
+   "nom": "Koimbani",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.71,
+    43.335,
+    -11.59,
+    43.45
+   ],
+   "o": [
+    -11.6222,
+    43.3656
+   ],
+   "plus": [
+    [
+     "Plage de Chomoni",
+     -11.6451,
+     43.3954,
+     "Une plage de sable clair sur la côte est."
+    ]
+   ]
+  },
+  "pidjani": {
+   "nom": "Pidjani",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.86,
+    43.4,
+    -11.695,
+    43.49
+   ],
+   "o": [
+    -11.7633,
+    43.4516
+   ]
+  },
+  "foumbouni": {
+   "nom": "Foumbouni",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.94,
+    43.435,
+    -11.845,
+    43.525
+   ],
+   "o": [
+    -11.865,
+    43.495
+   ],
+   "plus": [
+    [
+     "Port de Chindini",
+     -11.9251,
+     43.4878,
+     "Le port du sud, face à Mwali."
+    ]
+   ]
+  },
+  "dembeni": {
+   "nom": "Dembéni",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.93,
+    43.33,
+    -11.84,
+    43.445
+   ],
+   "o": [
+    -11.876,
+    43.403
+   ]
+  },
+  "mitsoudje": {
+   "nom": "Mitsoudjé",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.865,
+    43.235,
+    -11.775,
+    43.345
+   ],
+   "o": [
+    -11.8133,
+    43.2808
+   ]
+  },
+  "iconi": {
+   "nom": "Iconi",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.795,
+    43.215,
+    -11.735,
+    43.3
+   ],
+   "o": [
+    -11.7452,
+    43.2375
+   ],
+   "plus": [
+    [
+     "Plage de Mbachilé",
+     -11.7596,
+     43.2405,
+     ""
+    ]
+   ]
+  },
+  "karthala": {
+   "nom": "Le Karthala",
+   "ile": "ngazidja",
+   "cadre": [
+    -11.8,
+    43.275,
+    -11.69,
+    43.42
+   ],
+   "o": [
+    -11.7629,
+    43.359
+   ],
+   "plus": [
+    [
+     "Le cratère du Karthala",
+     -11.7629,
+     43.359,
+     "Un des plus grands cratères de volcan actif du monde."
+    ]
+   ]
+  }
  }
 }
