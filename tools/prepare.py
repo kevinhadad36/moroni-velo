@@ -218,7 +218,7 @@ open(OUT+'relief.bin','wb').write(u16(H,40,60)+G.tobytes()+(b'\0' if NX*NZ%2 els
 json.dump(dict(bx=float(bx[0]),bz=float(bz[0]),c=200,nx=len(bx),nz=len(bz)),open(OUT+'ile.json','w'))
 # --- liste des regions ouvertes
 f=PUB+'regions.json';L=[l for l in (json.load(open(f,encoding='utf8')) if os.path.exists(f) else []) if l['id']!=ID]
-L.append({'id':ID,'nom':RG['nom'],'ile':RG['ile'],'ox':round(OX,1),'oz':round(OZ,1),'x0':x0,'z0':z0,'x1':x1,'z1':z1,**{k:RG[k] for k in('depart','marche','lieux','arrets') if k in RG}})
+L.append({'id':ID,'nom':RG['nom'],'ile':RG['ile'],'ox':round(OX,1),'oz':round(OZ,1),'x0':x0,'z0':z0,'x1':x1,'z1':z1,**{k:RG[k] for k in('depart','marche','lieux','arrets','port') if k in RG}})
 if ID!='moroni' and not any(l['id']=='moroni' for l in L):
     m=json.load(open(PUB+'moroni.json',encoding='utf8'));L.append(dict(id='moroni',nom='Moroni',ile='ngazidja',ox=0,oz=0,x0=m['x0'],z0=m['z0'],x1=m['x0']+(m['nx']-1)*m['cell'],z1=m['z0']+(m['nz']-1)*m['cell']))
 json.dump(sorted(L,key=lambda l:(l['ile'],l['oz'])),open(f,'w',encoding='utf8'),ensure_ascii=False,indent=1)
