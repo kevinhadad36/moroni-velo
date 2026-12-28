@@ -36,6 +36,7 @@
 #side button{font:600 15px Figtree,sans-serif;color:var(--ink);background:#ffffff1c;border:0;border-radius:9px;padding:10px 13px;text-align:left;cursor:pointer;white-space:nowrap}#side button:hover{background:#ffffff33}#side button:focus-visible,#mini:focus-visible{outline:3px solid var(--gold);outline-offset:2px}#side #close{background:var(--gold);color:#1c2a30;text-align:center}
 #side small{opacity:.7}#side a{color:inherit}
 #foot{display:flex;flex-direction:column;gap:7px}
+@media(min-width:701px){#side{width:300px;gap:10px}#side>p{font-size:14px}#side small{font-size:11.5px;line-height:1.35}#side #list button{padding:8px 13px;font-size:14px}#foot button{padding:8px 13px;font-size:14px}#list{min-height:210px}}
 @media(max-width:700px){#map{flex-direction:column;gap:12px}#side{width:auto;order:-1;gap:9px}#side p{display:none}#list{flex-direction:row;overflow-x:auto;padding-bottom:4px}#foot{flex-direction:row;gap:8px}#foot button{flex:1}}
 #bande{position:fixed;left:0;right:0;top:0;z-index:8;background:#f3c659;color:#1c2a30;font-weight:700;text-align:center;padding:calc(9px + env(safe-area-inset-top,0px)) 18px 9px;box-shadow:0 2px 12px #0005;text-wrap:balance}
 body.bande #where,body.bande #mini,body.bande #toast{top:calc(58px + env(safe-area-inset-top,0px))}

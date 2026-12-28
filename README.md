@@ -11,10 +11,11 @@ Jouer : https://kevinhadad36.github.io/moroni-velo/
 - `src/ambiance.js` : le temps qui passe (une journée = 24 min), soleil et lune, ciel, mer, air, averses, lampadaires, phares, poussière, embruns, fumée, oiseaux. Les reflets du ciel sont préparés au chargement pour 10 moments.
 - `src/fx.js` : réglages des effets (touche P, clé `mv_fx`), lumière de nuit et air partagés par tous les matériaux (`commun`), reflets plans (`miroir`), chaîne d'images (halo, rayons, flou, couleurs, lissage).
 - `src/modeles.js` : voitures, passants articulés (sans visage), boutre, lampadaire. Le code de matière est dans `uv.x`, le membre qui bouge dans `uv.y`.
+- `src/monuments.js` : les lieux connus (Ancienne Mosquée, Grande Mosquée, place et mosquée Badjanani, Salmata Hamissi, banque de la place de France, Banque centrale, Palais de Justice, musée, Palais du Peuple, hôpital El Maarouf, halle de Volo-Volo où l'on roule, ruines de Kavhiridjewo, deux ronds-points), modélisés d'après des photos (Wikimedia Commons et recherche d'images, comme simple référence visuelle) sur leur contour OpenStreetMap. Un bâtiment de la carte dont le centre tombe dans `ZONES` est remplacé. Matières : `mats.monu`, code dans `uv.x`. Pas de marque réelle sur la banque privée.
 - Arbres lointains : « imposteurs » (images du vrai modèle sous 4 angles, `cuireArbres` dans `src/life.js`). C'est ce qui rend le jeu fluide : ne pas revenir à de la vraie 3D au loin.
 - Qualité automatique : 6 paliers (`TIERS` dans `src/main.js`, clé `mv_q2`), `?q=0..5` force un palier.
 - `src/` : le jeu (three.js). Compiler : `npx esbuild src/main.js --bundle --minify --format=esm --outfile=public/jeu.js`
 - `public/` : ce qui est mis en ligne.
 
 Rues et bâtiments © les contributeurs OpenStreetMap (ODbL). Relief : Terrain Tiles (Mapzen, SRTM/NASA).
-Les façades, les hauteurs non renseignées, la végétation et les monuments sont inventés ou approchés.
+Les façades ordinaires, les hauteurs non renseignées et la végétation sont inventées ; les lieux connus sont approchés d'après photos.

@@ -3,6 +3,7 @@ import {W,ground,rng,pick,clamp,kindAt,occPoly,occDisc,Hash,lerp} from './util.j
 import {facadeArray,noiseTex,signAtlas} from './textures.js';
 import {ORTHO_GLSL,orthoUniforms} from './ortho.js';
 import {FX_GLSL,commun} from './fx.js';
+import {remplace,construire} from './monuments.js';
 export const U={wave:{value:0},time:{value:0},noise:{value:null}};
 export const CH=300;
 export const buildings=new Hash(32),roadHash=new Hash(48);
@@ -54,6 +55,9 @@ if(st<9.5){
   if(L==12.){bh=texture2D(uN,vU.xy*.9).r*.035;bs=1.;fR=.9;}                 // pierre de lave
   else if(tx.a>.5){bh=texture2D(uN,vec2((vWP.x+vWP.z)*1.7,vWP.y*1.7)).r*.004;bs=1.;fR=.93;}  // enduit
   else{float gl=dot(tx.rgb,vec3(.33));fR=gl<.28?.1:.55;}                     // vitres sombres, portes, volets
+  if(st>4.5&&st<5.5&&tx.a>.5&&L!=12.){float age=h1(vec3(sd,3.,7.)),pl=texture2D(uN,vec2((vWP.x+vWP.z)*.11+sd*.13,vWP.y*.13)).g*.6+texture2D(uN,vec2((vWP.x-vWP.z)*.42,vWP.y*.42)).r*.4;
+    float pe=smoothstep(.02,.07,pl-mix(.66,.3,age*age)-vU.y*.012);float gr=pe>0.?texture2D(uN,vec2((vWP.x+vWP.z)*.8,vWP.y*.8)).r:0.;
+    vec3 co=mix(vec3(.13,.12,.11),vec3(.42,.38,.33),smoothstep(.3,.75,gr));co=mix(co,vec3(.17,.23,.08),smoothstep(.5,.72,big*.6+wn*.5)*.55);diffuseColor.rgb=mix(diffuseColor.rgb,co*(.8+.3*big),pe);bh=mix(bh,gr*.05,pe);}
   // AO : pied des murs et ruelles serrees plus sombres
   float ao=aoAt(vWP.xz);diffuseColor.rgb*=mix(1.,1.-.42*ao*(1.-smoothstep(0.,7.,vU.y)),uFxAO);
 }else if(st>11.5){fR=.9;}else{
@@ -76,6 +80,7 @@ vec4 o=orthoAt(vP.xz);float near=smoothstep(18.,120.,length(vP.xz-cameraPosition
 float dl=dot(c,vec3(.33))/max(dot(vColor,vec3(.33)),.03);vec3 oc=o.rgb*1.08*mix(clamp(dl,.55,1.45),.8+.3*n1+.16*n4,near);
 oc=mix(mix(oc,c,.3),oc,near);c=mix(c,oc,o.a*smoothstep(-.5,.8,vP.y));float fin=texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.49).r,gpr=1.-smoothstep(8.,50.,length(vViewPosition));c*=1.+(fin-.5)*.8*gpr;c=mix(c,c*1.35+.012,1.-near);{float te=smoothstep(.36,.6,n4*.55+n2*.45);c=mix(c,vec3(.33,.235,.145)*(.55+.75*n1)*(1.+(fin-.5)*.7*gpr),te*.62*(1.-near)*smoothstep(1.,3.,vP.y));}
 {float vt=smoothstep(.0,.05,c.g-max(c.r,c.b));c=mix(c,c*vec3(.75,1.05,.55),vt*(1.-near)*.6);}
+{float me=1.-smoothstep(.82,1.,length((vP.xz-vec2(16.,128.))/vec2(128.,122.)));if(me>0.){vec2 q=vP.xz*mat2(.94,.34,-.34,.94)*vec2(4.6,9.2);q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q)-.5;float ds=length(vViewPosition),jo=smoothstep(.5,.4,max(abs(f.x)*.98,abs(f.y)))*1.;float hp=hash2(floor(q));vec3 pv=mix(vec3(.36,.345,.32),vec3(.2,.2,.2),step(.72,hp))*(.8+.35*n1+.25*(hp-.5));pv=mix(pv,pv*mix(.45,1.,jo),1.-smoothstep(9.,30.,ds));pv=mix(pv,vec3(.29,.28,.26)*(.8+.3*n1),smoothstep(18.,45.,ds));c=mix(c,pv,me*.92);}}
 c*=mix(1.,1.-.5*aoAt(vP.xz),uFxAO);
 float wet=uMouille*smoothstep(.6,.68,n4*.55+n2*.45);vec2 rv=vec2(0.);c*=1.-uMouille*.22-wet*.25;fR=mix(mix(fR,.72,uMouille),.1,wet);diffuseColor.rgb=c;`);
     tail(s,'float dg=length(vViewPosition);if(uFxRelief>0.)normal=bumpN(-vViewPosition,normal,(n1*.05+n4*.09)*(1.-smoothstep(15.,70.,dg)),uFxRelief);');commun(s,'vP',{fin:MIROIR('wet*.9')})};
@@ -94,8 +99,26 @@ diffuseColor.rgb*=mix(bc*(1.+(fin-.5)*.5*pres*(1.-mq)),as,bit);
 diffuseColor.rgb*=mix(1.,1.-.3*aoAt(vP.xz),uFxAO);
 float pud=uMouille*smoothstep(.5,.62,n5+n2*.2);vec2 rv=vec2(0.);if(uPluie>.02&&dv<26.)rv=(rondsP(vP.xz*2.3)+rondsP(vP.zx*3.1+4.).yx)*uPluie*smoothstep(26.,9.,dv);diffuseColor.rgb*=1.-uMouille*.3-pud*.25;fR=mix(mix(fR,.35,uMouille),.03,pud);`);
     tail(s,'float dr=length(vViewPosition);if(uFxRelief>0.)normal=bumpN(-vViewPosition,normal,(n1*.012+fin*.006+smoothstep(.62,.7,n5)*.02)*(1.-uMouille*.8)*(1.-smoothstep(12.,60.,dr)),uFxRelief);normal=normalize(normal+(viewMatrix*vec4(rv.x,0.,rv.y,0.)).xyz*.16*(.25+pud));');commun(s,'vP',{fin:MIROIR('pud+uMouille*.16')})};
-  mats.solid=objets(STD,false);mats.gens=objets(STD,true);mats.gensOmbre=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});mats.gensOmbre.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+MARCHE).replace('#include <begin_vertex>','vec3 transformed=position;vec3 nul=vec3(0.,1.,0.);marcher(transformed,nul);')};
+  for(const sl of[0,1]){const mo=mats[sl?'monuSol':'monu']=new Mt(o(sl?{vertexColors:true,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-10}:{vertexColors:true}));mo.onBeforeCompile=s=>{s.uniforms.uN=U.noise;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vP;varying vec3 vNo;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;vK=uv;vNo=normal;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vK;varying vec3 vP;varying vec3 vNo;uniform sampler2D uN;'+FX_GLSL).replace('#include <color_fragment>',MONU);
+    tail(s,'float dm=length(vViewPosition);if(uFxRelief>0.&&bh!=0.)normal=bumpN(-vViewPosition,normal,bh*(1.-smoothstep(20.,80.,dm)),uFxRelief);');
+    commun(s,'vP',{emis:'if(k>6.5&&k<7.5)totalEmissiveRadiance+=vColor*vec3(1.,.66,.34)*uNuit*(.34+.3*smoothstep(4.5,.5,mod(hh,4.)));if(k>1.5&&k<2.5)totalEmissiveRadiance+=mix(vec3(1.,.62,.3),vec3(.8,.92,1.),step(.6,fract(al*7.)))*step(.6,al)*uNuit*.5;'})}}
+  mats.solid=objets(STD,false);mats.gens=objets(STD,true);mats.ecrit=t=>{const e=new THREE.MeshLambertMaterial({map:t,transparent:true,alphaTest:.3,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});e.onBeforeCompile=s=>commun(s,null,{emis:'totalEmissiveRadiance+=diffuseColor.rgb*uNuit*.3;'});return e};mats.gensOmbre=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});mats.gensOmbre.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+MARCHE).replace('#include <begin_vertex>','vec3 transformed=position;vec3 nul=vec3(0.,1.,0.);marcher(transformed,nul);')};
 }
+// lieux connus : la matiere vient du code uv.x (voir C dans monuments.js), uv.y = altitude du sol
+const MONU=`float k=floor(vK.x+.5),hh=vP.y-vK.y,fR=.92,fM=0.,bh=0.,al=0.;vec3 No=normalize(vNo);float plat=step(.7,abs(No.y));float u=mix(dot(vP.xz,vec2(No.z,-No.x)),vP.x,plat),v=mix(vP.y,vP.z,plat);
+float n1=texture2D(uN,vec2(u,v)*.35).r,ng=texture2D(uN,vec2(u,v)*.031).g,fi=0.,cl=0.;if(k<1.5||k>5.5&&k<7.5){fi=texture2D(uN,mat2(.8,.6,-.6,.8)*vec2(u,v)*1.3).r;if(plat<.5)cl=texture2D(uN,vec2(u*.45,v*.04)).r;}vec3 c=vColor;
+if(k<.5||k>6.5&&k<7.5){c*=(.86+.2*n1)*(k>6.5?.5:1.);float us=smoothstep(.52,.85,cl)*.26*(1.-plat)+(1.-smoothstep(0.,1.5,hh))*.2+smoothstep(.55,.75,ng)*.12+plat*.12;c*=mix(1.,1.-us,uFxBruit);c=mix(c,c*vec3(.96,.93,.84),ng*.5*uFxBruit);bh=fi*.004;}
+else if(k<1.5){vec2 q=vec2(u*1.9,v*2.3);q.x+=.5*mod(floor(q.y),2.)+n1*.3;vec2 f=fract(q+(fi-.5)*.35)-.5;float jo=smoothstep(.5,.36,max(abs(f.x),abs(f.y))),hp=hash2(floor(q));c*=mix(.42,.7+.75*hp,jo)*(.6+.8*fi);c=mix(c,vec3(.5,.47,.42)*(.6+.6*n1),(1.-jo)*.35);c=mix(c,vec3(.16,.22,.07),smoothstep(.5,.7,ng+plat*.12)*.5*uFxBruit);bh=(jo*.6+fi*.5)*.06;}
+else if(k<2.5){vec2 q=vec2(u/1.45,hh/3.6);al=hash2(floor(q)+3.7);vec2 f=abs(fract(q)-.5);float me=smoothstep(.47,.49,f.x)+smoothstep(.475,.49,f.y);float ds=1.-smoothstep(40.,120.,length(vViewPosition));c*=.55+.35*al+.3*fract(v*.11);c=mix(c,vec3(.6,.63,.65),clamp(me,0.,1.)*.7*ds);fR=mix(.09,.5,clamp(me,0.,1.)*ds);fM=.25;al*=1.-clamp(me,0.,1.);}
+else if(k<3.5){float on=sin(u*30.);c*=.86+.14*on*(1.-smoothstep(15.,60.,length(vViewPosition)));float ru=smoothstep(.5,.75,n1*.5+ng*.55);c=mix(c,c*vec3(.85,.56,.4),ru*.5*uFxBruit);fR=.5;fM=.35;bh=on*.006;}
+else if(k<4.5){vec2 q=vP.xz*1.75,s3=vec2(1.,1.7320508),a=mod(q,s3)-s3*.5,b=mod(q-s3*.5,s3)-s3*.5,g=dot(a,a)<dot(b,b)?a:b,id=q-g;vec2 ag=abs(g);float e=.5-max(ag.x,dot(ag,vec2(.5,.8660254)));float ds=length(vViewPosition),jo=mix(smoothstep(.0,.05,e),.88,smoothstep(12.,35.,ds));c*=(.72+.34*hash2(floor(id*4.+.5)))*(.78+.4*n1)*mix(.42,1.,jo);bh=jo*.012;fR=mix(.85,.3,uMouille);}
+else if(k<5.5){vec2 q=vec2(u/.95,(hh+floor(u/.95)*.7)/2.1);float hp=hash2(floor(q));vec2 f=abs(fract(q)-.5);c=hp<.26?vec3(.05,.17,.5):hp<.42?vec3(.6,.62,.6):hp<.56?vec3(.62,.33,.05):hp<.7?vec3(.38,.05,.035):hp<.85?vec3(.2,.4,.55):vec3(.09,.1,.12);c*=1.-.6*max(smoothstep(.45,.49,f.x),smoothstep(.47,.49,f.y));fR=.35;}
+else if(k<6.5){c*=.72+.34*n1+.2*(ng-.4);c*=mix(1.,1.-smoothstep(.5,.85,cl)*.34*(1.-plat)-smoothstep(.55,.72,ng)*.16,uFxBruit);bh=fi*.006;fR=mix(.9,.35,uMouille*plat);}
+else if(k<8.5){c*=.9+.14*n1;fR=.38;fM=.05;}
+else{c*=.7+.5*n1;fR=.05;fM=.1;}
+diffuseColor.rgb*=c;`;
 // la marche : cuisses, genoux, bras et bas de robe tournent dans le shader (iW = phase, amplitude)
 const MARCHE=`attribute vec2 iW;
 void tourne(inout vec3 p,inout vec3 n,float y,float a){float c=cos(a),s=sin(a);p.y-=y;p.yz=vec2(p.y*c+p.z*s,p.z*c-p.y*s);n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s);p.y+=y;}
@@ -130,7 +153,7 @@ export const landmarks=[];
 export const villes=[];
 function oneBuilding(B,k,lv,p,r,Bd){
   const n=p.length/2;let lo=1e9,hi=-1e9,ar=0,cx=0,cz=0;
-  for(let i=0;i<n;i++){const j=(i+1)%n,g=ground(p[i*2],p[i*2+1]);lo=Math.min(lo,g);hi=Math.max(hi,g);ar+=p[i*2]*p[j*2+1]-p[j*2]*p[i*2+1];cx+=p[i*2]/n;cz+=p[i*2+1]/n}ar=Math.abs(ar)/2;
+  for(let i=0;i<n;i++){const j=(i+1)%n,g=ground(p[i*2],p[i*2+1]);lo=Math.min(lo,g);hi=Math.max(hi,g);ar+=p[i*2]*p[j*2+1]-p[j*2]*p[i*2+1];cx+=p[i*2]/n;cz+=p[i*2+1]/n}ar=Math.abs(ar)/2;if(remplace(cx,cz))return;
   buildings.add(p,Math.min(...p.filter((_,i)=>!(i&1))),Math.min(...p.filter((_,i)=>i&1)),Math.max(...p.filter((_,i)=>!(i&1))),Math.max(...p.filter((_,i)=>i&1)));occPoly(p);
   if(k<20&&hi-lo>1.4)hi=lo+1.4+(hi-lo-1.4)*.35;
   if(k>=20){landmarks.push({k,p,g:hi,cx,cz});return}
@@ -184,8 +207,8 @@ function oneBuilding(B,k,lv,p,r,Bd){
 }
 function placeSigns(){ // chaque commerce de la carte recoit son enseigne sur le mur le plus proche de la rue
   const L=[];
-  for(const[k,t,x,z]of W.pois){if(k==='q'||k==='w')continue;let best=null,bs=26;const nr=nearRoad(x,z,45);
-    for(const p of buildings.near(x,z,22)){const n=p.length/2;for(let i=0;i<n;i++){const j=(i+1)%n,ax=p[i*2],az=p[i*2+1],bx=p[j*2],bz=p[j*2+1],l=Math.hypot(bx-ax,bz-az);if(l<2.4)continue;const mx=(ax+bx)/2,mz=(az+bz)/2,nx=(bz-az)/l,nz=-(bx-ax)/l;if(nr&&(nr.x-mx)*nx+(nr.z-mz)*nz<.5)continue;const s=Math.hypot(mx-x,mz-z)+(nr?Math.hypot(nr.x-mx,nr.z-mz)*.6:0);if(s<bs){bs=s;best={ax,az,bx,bz,l,mx,mz,nx,nz}}}}
+  for(const[k,t,x,z]of W.pois){if(k==='q'||k==='w'||remplace(x,z))continue;let best=null,bs=26;const nr=nearRoad(x,z,45);
+    for(const p of buildings.near(x,z,22)){if(p.monu)continue;const n=p.length/2;for(let i=0;i<n;i++){const j=(i+1)%n,ax=p[i*2],az=p[i*2+1],bx=p[j*2],bz=p[j*2+1],l=Math.hypot(bx-ax,bz-az);if(l<2.4)continue;const mx=(ax+bx)/2,mz=(az+bz)/2,nx=(bz-az)/l,nz=-(bx-ax)/l;if(nr&&(nr.x-mx)*nx+(nr.z-mz)*nz<.5)continue;const s=Math.hypot(mx-x,mz-z)+(nr?Math.hypot(nr.x-mx,nr.z-mz)*.6:0);if(s<bs){bs=s;best={ax,az,bx,bz,l,mx,mz,nx,nz}}}}
     if(best)L.push({k,t:t.length>26?t.slice(0,25)+'…':t,...best,pr:Math.hypot(x,z)})}
   L.sort((a,b)=>a.pr-b.pr);const tex=signAtlas(L),pos=[],uv=[],nor=[],idx=[];const used={};
   for(const s of L){if(!s.uv)continue;const key=(s.mx|0)+','+(s.mz|0),lv=used[key]=(used[key]||0)+1;const w=Math.min(s.l*.94,s.a*.78),h=w/s.a,y=Math.max(ground(s.ax,s.az),ground(s.bx,s.bz))+2.72+(lv-1)*.85,dx=(s.bx-s.ax)/s.l,dz=(s.bz-s.az)/s.l,o=.12,b=pos.length/3;
@@ -197,6 +220,7 @@ function placeSigns(){ // chaque commerce de la carte recoit son enseigne sur le
 export function* buildCity(scene){
   const cells=new Map(),b=W.b,e=[];let o=0;
   while(o<b.length){const s=o,n=b[o+2];const x=b[o+3]/10,z=b[o+4]/10;o+=3+n*2;const i=Math.floor(x/CH),j=Math.floor(z/CH),k=i+','+j;let c=cells.get(k);if(!c)cells.set(k,c={d:Math.hypot((i+.5)*CH,(j+.5)*CH),l:[]});c.l.push(s)}
+  for(const n of construire(scene,mats,villes,buildings,landmarks))yield{p:.002,d:0};
   const list=[...cells.values()].sort((a,c)=>a.d-c.d);let done=0;
   for(let ci=0;ci<list.length;ci++){const c=list[ci],B=new Buf(),Bd=new Buf(),r=rng(ci*77+5);
     for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}oneBuilding(B,b[s],b[s+1],p,r,Bd);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
@@ -252,24 +276,4 @@ export function buildTerrain(scene){
     const t=clamp((y-1500)/700,0,1),n=((i*7349+j*9151)%97)/97;tmp.setRGB(lerp(.29,.36,t)+n*.035,lerp(.375,.33,t)+n*.035,lerp(.22,.28,t),THREE.SRGBColorSpace);k.push(tmp.r,tmp.g,tmp.b)}
   for(let j=0;j<I.nz-1;j++)for(let i=0;i<I.nx-1;i++){const b=j*I.nx+i;if(p[b*3+1]<-30&&p[b*3+4]<-30&&p[(b+I.nx)*3+1]<-30&&p[(b+I.nx)*3+4]<-30)continue;idx.push(b,b+I.nx,b+1,b+1,b+I.nx,b+I.nx+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(k,3));g.setIndex(idx);g.computeVertexNormals();scene.add(new THREE.Mesh(g,mats.solid));
-}
-// ---------- monuments
-export function buildLandmarks(scene){
-  const parts=[];const add=(g,col,m)=>{g=g.index?g.toNonIndexed():g;if(m)g.applyMatrix4(m);const c=new THREE.Color(col),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b}g.setAttribute('color',new THREE.BufferAttribute(a,3));g.deleteAttribute('uv');parts.push(g)};
-  const M=(x,y,z,ry=0)=>new THREE.Matrix4().makeRotationY(ry).setPosition(x,y,z);
-  const arcade=(w,h,n,t)=>{const s=new THREE.Shape([[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]].map(a=>new THREE.Vector2(...a))),b=w/n,o=b*.36;for(let i=0;i<n;i++){const c=-w/2+b*(i+.5),y=h-.75-o*1.1,q=new THREE.Path();q.moveTo(c-o,.02);q.lineTo(c+o,.02);q.lineTo(c+o,y);q.quadraticCurveTo(c+o*.92,y+o*.75,c,y+o*1.15);q.quadraticCurveTo(c-o*.92,y+o*.75,c-o,y);q.lineTo(c-o,.02);s.holes.push(q)}return new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:5})};
-  for(const L of landmarks){const p=L.p;let bi=0,bl=0;for(let i=0;i<p.length;i+=2){const j=(i+2)%p.length,l=Math.hypot(p[j]-p[i],p[j+1]-p[i+1]);if(l>bl){bl=l;bi=i}}
-    const j=(bi+2)%p.length,a=Math.atan2(p[j+1]-p[bi+1],p[j]-p[bi]),C=Math.cos(a),S=Math.sin(a);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(let i=0;i<p.length;i+=2){const u=p[i]*C+p[i+1]*S,v=-p[i]*S+p[i+1]*C;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}
-    const cu=(u0+u1)/2,cv=(v0+v1)/2,x=cu*C-cv*S,z=cu*S+cv*C,w=u1-u0,d=v1-v0,old=L.k===20,fh=old?3.7:4.6,y=L.g+.25,wh=old?'#fbf8ee':'#fffdf6';L.x=x;L.z=z;L.w=w;L.d=d;
-    const B=M(x,y,z,-a),loc=(lx,ly,lz,r=0)=>B.clone().multiply(M(lx,ly,lz,r)),bx=(sx,sy,sz,lx,ly,lz,c,r=0)=>add(new THREE.BoxGeometry(sx,sy,sz),c,loc(lx,ly,lz,r));
-    bx(w+1.2,3,d+1.2,0,-1.5,0,'#8d877c');bx(w-4.4,fh*2,d-4.4,0,fh,0,'#cfc9b8');
-    for(let f=0;f<2;f++){for(const[len,ox,oz,r]of[[w,0,d/2-.45,0],[w,0,-d/2+.45,Math.PI],[d,w/2-.45,0,Math.PI/2],[d,-w/2+.45,0,-Math.PI/2]])add(arcade(len,fh,Math.max(3,Math.round(len/2.7)),.45),wh,loc(ox,f*fh,oz,r));
-      bx(w+.5,.28,d+.5,0,(f+1)*fh,0,wh);if(!f)for(const[sx,sz,ox,oz]of[[w,.12,0,d/2-.1],[w,.12,0,-d/2+.1],[.12,d,w/2-.1,0],[.12,d,-w/2+.1,0]])bx(sx,.9,sz,ox,fh+.55,oz,wh)}
-    const top=fh*2+.14;for(const[len,ox,oz,ax]of[[w,0,d/2,0],[w,0,-d/2,0],[d,w/2,0,1],[d,-w/2,0,1]]){bx(ax?.3:len,.5,ax?len:.3,ox,top+.25,oz,wh);for(let s=-len/2+.5;s<len/2;s+=1.15)add(new THREE.ConeGeometry(.36,.75,4),wh,loc(ax?ox:s,top+.85,ax?s:oz,Math.PI/4))}
-    const cyl=(r0,r1,h,n,X,Y,Z,c)=>add(new THREE.CylinderGeometry(r0,r1,h,n),c,loc(X,Y,Z,Math.PI/n)),dome=(r,X,Y,Z,c)=>add(new THREE.SphereGeometry(r,16,8,0,7,0,Math.PI/2).scale(1,1.15,1),c,loc(X,Y,Z));
-    const mx=w/2-1.8,mz=-d/2+1.8;
-    if(old){bx(3.4,top+3.4,3.4,mx,(top+3.4)/2,mz,wh);bx(4.1,.3,4.1,mx,top+3.5,mz,wh);cyl(1.35,1.5,3.6,8,mx,top+5.4,mz,wh);cyl(1.95,1.7,.3,8,mx,top+7.2,mz,wh);cyl(.95,1.05,2.2,8,mx,top+8.4,mz,wh);dome(1.1,mx,top+9.5,mz,'#eef0e6');cyl(.05,.05,1.3,5,mx,top+11.2,mz,'#c9a13b')}
-    else{const s=Math.min(w,d);dome(s*.2,0,top+1,0,'#e9efe6');cyl(s*.2,s*.2,1.1,20,0,top+.5,0,wh);for(const[X,Z,H]of[[mx,mz,15]]){bx(3,top+4,3,X,(top+4)/2,Z,wh);bx(3.9,.35,3.9,X,top+4.1,Z,wh);cyl(1.15,1.35,H-5,10,X,top+4+(H-5)/2,Z,wh);cyl(2,1.4,.5,10,X,top+H-1,Z,wh);cyl(.85,.85,2.6,10,X,top+H+.5,Z,wh);dome(1.05,X,top+H+1.8,Z,'#2f7d59');cyl(.06,.06,1.6,5,X,top+H+3.7,Z,'#c9a13b')}for(const[X,Z]of[[-mx,mz],[-mx,-mz],[mx,-mz]]){cyl(.8,.8,2.4,8,X,top+1.2,Z,wh);dome(.95,X,top+2.4,Z,'#2f7d59')}}}
-  let n=0;for(const g of parts)n+=g.attributes.position.count;const P=new Float32Array(n*3),N=new Float32Array(n*3),C=new Float32Array(n*3);let o=0;for(const g of parts){P.set(g.attributes.position.array,o);N.set(g.attributes.normal.array,o);C.set(g.attributes.color.array,o);o+=g.attributes.position.array.length}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));const m=new THREE.Mesh(g,mats.solid);m.castShadow=m.receiveShadow=true;scene.add(m);return m;
 }
