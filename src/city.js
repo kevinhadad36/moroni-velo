@@ -225,7 +225,7 @@ export function* buildCity(scene){
   for(let ci=0;ci<list.length;ci++){const c=list[ci],B=new Buf(),Bd=new Buf(),r=rng(ci*77+5);
     for(const s of c.l){const n=b[s+2],p=[];let x=0,z=0;for(let i=0;i<n;i++){x+=b[s+3+i*2];z+=b[s+4+i*2];p.push(x/10,z/10)}if(!surRue(p))oneBuilding(B,b[s],b[s+1],p,r,Bd);if(++done%60===0)yield{p:done/W.nb,d:Math.max(0,c.d-CH)}}
     for(const[q,det]of[[B,0],[Bd,1]])if(q.i.length){const m=q.mesh(mats.wall);m.userData.det=det;scene.add(m);villes.push(m)}}
-  scene.add(placeSigns());yield{p:1,d:99999}
+  {const e=placeSigns();e.name='enseignes';scene.add(e)};yield{p:1,d:99999}
 }
 // ---------- rues
 // Le relief (30 m) noie quelques routes du bord de mer : on remet le sol au sec sous chaque rue, avant de dessiner le terrain
