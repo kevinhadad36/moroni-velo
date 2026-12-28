@@ -118,7 +118,11 @@ else if(k<4.5){vec2 q=vP.xz*1.75,s3=vec2(1.,1.7320508),a=mod(q,s3)-s3*.5,b=mod(q
 else if(k<5.5){vec2 q=vec2(u/.95,(hh+floor(u/.95)*.7)/2.1);float hp=hash2(floor(q));vec2 f=abs(fract(q)-.5);c=hp<.26?vec3(.05,.17,.5):hp<.42?vec3(.6,.62,.6):hp<.56?vec3(.62,.33,.05):hp<.7?vec3(.38,.05,.035):hp<.85?vec3(.2,.4,.55):vec3(.09,.1,.12);c*=1.-.6*max(smoothstep(.45,.49,f.x),smoothstep(.47,.49,f.y));fR=.35;}
 else if(k<6.5){c*=.72+.34*n1+.2*(ng-.4);c*=mix(1.,1.-smoothstep(.5,.85,cl)*.34*(1.-plat)-smoothstep(.55,.72,ng)*.16,uFxBruit);bh=fi*.006;fR=mix(.9,.35,uMouille*plat);}
 else if(k<8.5){c*=.9+.14*n1;fR=.38;fM=.05;}
-else{c*=.7+.5*n1;fR=.05;fM=.1;}
+else if(k<9.5){c*=.7+.5*n1;fR=.05;fM=.1;}
+else if(k<10.5){float hb=(texture2D(uN,vP.xz*1.7).r+texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.73).r)*.5,pr=1.-smoothstep(10.,50.,length(vViewPosition));c*=.86+.24*ng+(hb-.5)*.7*pr;bh=hb*.02;fR=.95;}
+else if(k<11.5){float qs=fract(u*2.),ds=1.-smoothstep(25.,90.,length(vViewPosition));c*=mix(.86,mix(.35,1.,smoothstep(.04,.1,qs)*smoothstep(.96,.9,qs)),ds)*(plat>.5?.82:1.);fR=.42;}
+else if(k<12.5){float gr=texture2D(uN,vP.xz*5.).r;c*=.9+.12*ng+(gr-.5)*.22*(1.-smoothstep(4.,20.,length(vViewPosition)));bh=gr*.004;fR=mix(.85,.3,uMouille);}
+else{float gt=(texture2D(uN,vP.xz*2.3).r+texture2D(uN,mat2(.8,.6,-.6,.8)*vP.xz*.61).r)*.5;c*=.86+.3*ng+(gt-.5)*.75*(1.-smoothstep(15.,70.,length(vViewPosition))*.6);c=mix(c,c*vec3(1.22,.97,.76),smoothstep(.42,.72,texture2D(uN,vP.xz*.012+.37).g)*.7);c=mix(c,c*vec3(.72,.74,.76),smoothstep(.55,.75,n1)*.5);bh=gt*.015;fR=mix(.98,.45,uMouille);}
 diffuseColor.rgb*=c;`;
 // objets, voitures, gens : le code de matiere est dans uv.x (voir modeles.js)
 function objets(STD,gens){const m0=STD?new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,envMapIntensity:1}):new THREE.MeshLambertMaterial({vertexColors:true}),m=m0;m.customProgramCacheKey=()=>'objets'+STD+gens;
