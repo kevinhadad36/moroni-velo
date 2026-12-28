@@ -13,7 +13,8 @@ const rect=(o,a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]].flatMap(([u,v])=>coin(o,u,v));
 // batiments de la carte a retirer (chantier de 2017, tribunes refaites ici)
 export const ZONES_STADES=[rect(MAL,-124,-128,124,68),rect(BEA,-62,-58,62,52),rect(ENT,-56,-40,56,40)];
 // le relief de la carte est trop grossier : les terrains sont mis a plat avant de poser les rues et les maisons
-export function aplanirStades(){const f=(o,u0,v0,u1,v1,marge,h)=>{for(let j=0;j<W.nz;j++)for(let i=0;i<W.nx;i++){const x=W.x0+i*W.cell-o.x,z=W.z0+j*W.cell-o.z;if(Math.abs(x)>260||Math.abs(z)>260)continue;const u=x*Math.cos(o.f)-z*Math.sin(o.f),v=x*Math.sin(o.f)+z*Math.cos(o.f),d=Math.hypot(Math.max(0,u0-u,u-u1),Math.max(0,v0-v,v-v1));if(d>marge+16)continue;let t=clamp((d-16)/marge,0,1);t=t*t*(3-2*t);const k=j*W.nx+i;W.H[k]=lerp(h?h(u,v):o.y,W.H[k],t)}};
+export function plateau(o,u0,v0,u1,v1,marge,h){for(let j=0;j<W.nz;j++)for(let i=0;i<W.nx;i++){const x=W.x0+i*W.cell-o.x,z=W.z0+j*W.cell-o.z;if(Math.abs(x)>260||Math.abs(z)>260)continue;const u=x*Math.cos(o.f)-z*Math.sin(o.f),v=x*Math.sin(o.f)+z*Math.cos(o.f),d=Math.hypot(Math.max(0,u0-u,u-u1),Math.max(0,v0-v,v-v1));if(d>marge+16)continue;let t=clamp((d-16)/marge,0,1);t=t*t*(3-2*t);const k=j*W.nx+i;W.H[k]=lerp(h?h(u,v):o.y,W.H[k],t)}}
+export function aplanirStades(){const f=plateau;
   f(ENT,-52,-36,52,36,26);f(MAL,-112,-120,112,66,34);f(BEA,-60,-56,60,46,16);f(AJA,-50,-28,50,30,18,(u)=>AJA.y+u*.012);f(BIS,-33,-22,33,24,12,(u)=>BIS.y+u*.01)}
 
 export function stades(o){const{Lieu,T,Bx,Cy,C,forme,texte,sols:lesSols,murs,lampes,balustrade}=o,G={...C,herbe:10,siege:11,piste:12,terre:13};
