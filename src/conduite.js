@@ -7,6 +7,7 @@ import {marcheur,gareur} from './pied.js';
 import {foulee} from './allure.js';
 import {bord,pres as presQuai,muret,MURET,creerEau} from './quai.js';
 import {voisine} from './regions.js';
+import {BATEAUX,barque,jetski,initMer} from './mer.js';
 import {veloExt,motoExt,motoPoste,autoPoste,auto,MODELES} from './vehicules.js';
 // top : vitesse max (m/s) ; acc : reprise ; emp : empattement ; braq : angle de braquage ; lat : adherence ; hors : perte hors route
 export const VEH={
@@ -19,21 +20,23 @@ export const VEH={
   mina:{nom:'Citadine nerveuse',type:'auto',top:16.5,sprint:26,acc:6.6,emp:2.47,braq:.56,lat:10.2,frein:12.5,hors:.45,R:.76,av:1.02,dir:6.8,vir:8.6,aide:1.5,roulis:.004,cam:[5.8,2.35],teinte:'#a3242a'},
   kapu:{nom:'Crossover confort',type:'auto',top:15.5,sprint:23.5,acc:4.5,emp:2.6,braq:.58,lat:8.2,frein:11,hors:.7,R:.8,av:1.16,dir:4.2,vir:7.5,aide:2.9,roulis:.008,cam:[6.5,2.75],teinte:'#d9822b'},
   ravi:{nom:'Petit 4x4',type:'auto',top:15.5,sprint:23,acc:5.3,emp:2.47,braq:.58,lat:7.8,frein:10.5,hors:.95,R:.79,av:1.17,dir:4.6,vir:7.5,aide:1.9,roulis:.012,cam:[6.6,2.8],teinte:'#2f6f7e'},
-  mbeba:{nom:'Pick-up',type:'auto',top:14.5,sprint:22,acc:3.7,emp:2.98,braq:.64,lat:6.6,frein:9,hors:.92,R:.8,av:1.55,dir:3.4,vir:7.4,aide:2,roulis:.013,cam:[7.5,3.1],teinte:'#e9e6dc'}};
+  mbeba:{nom:'Pick-up',type:'auto',top:14.5,sprint:22,acc:3.7,emp:2.98,braq:.64,lat:6.6,frein:9,hors:.92,R:.8,av:1.55,dir:3.4,vir:7.4,aide:2,roulis:.013,cam:[7.5,3.1],teinte:'#e9e6dc'},
+  ...BATEAUX};
 const tour=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   const inst=(g,col)=>{const m=new THREE.InstancedMesh(g,mats.solid,1);m.setColorAt(0,new THREE.Color(col));m.setMatrixAt(0,new THREE.Matrix4());m.castShadow=m.receiveShadow=true;m.frustumCulled=false;const o=new THREE.Group();o.add(m);return o};
   const faits={};let rec=0;try{rec=+localStorage.getItem('mv_cabre')||0}catch{}
   // en voiture, on se voit de l'exterieur par defaut (bien plus facile a guider) ; le choix du joueur est garde
-  const cleVue=t=>t==='auto'?'mv_vue_auto':t==='pied'?'mv_vue_pied':'mv_vue',vueDe=t=>{try{const r=localStorage.getItem(cleVue(t));return r===null?t==='auto'||t==='pied':r==='1'}catch{return t!=='velo'&&t!=='moto'}};let ext=vueDe('velo');
+  const cleVue=t=>t==='auto'?'mv_vue_auto':t==='pied'?'mv_vue_pied':t==='bateau'?'mv_vue_mer':'mv_vue',vueDe=t=>{try{const r=localStorage.getItem(cleVue(t));return r===null?t==='auto'||t==='pied'||t==='bateau':r==='1'}catch{return t!=='velo'&&t!=='moto'}};let ext=vueDe('velo');
   Object.assign(S,{veh:'velo',wh:0,whv:0,whd:0,chute:0,chocs:0,gaz:0,frn:0,glisse:0,passe:0,rap:0,regime:0,camA:null,elan:0});
   // vue du conducteur et vue de l'exterieur, fabriquees au premier usage
-  function modele(v){if(faits[v])return faits[v];const V=VEH[v];let p,e;if(v==='pied'){p=new THREE.Group();e=marcheur(mats)}else if(v==='velo'){p=makeBike();e=veloExt(mats.solid,mats)}else if(v==='moto'){p=motoPoste(mats.solid);e=motoExt(mats.solid,mats)}else{p=autoPoste(mats.solid,v,V.teinte);e=inst(auto(v),V.teinte)}
+  function modele(v){if(faits[v])return faits[v];const V=VEH[v];let p,e;if(v==='pied'){p=new THREE.Group();e=marcheur(mats)}else if(V.type==='bateau'){const f=v==='jet'?jetski:barque;p=f();e=f(mats)}else if(v==='velo'){p=makeBike();e=veloExt(mats.solid,mats)}else if(v==='moto'){p=motoPoste(mats.solid);e=motoExt(mats.solid,mats)}else{p=autoPoste(mats.solid,v,V.teinte);e=inst(auto(v),V.teinte)}
     if(V.type!=='velo')p.traverse(o=>{if(o.isMesh)o.receiveShadow=true});p.visible=e.visible=false;scene.add(p,e);return faits[v]={p,e}}
   let m=modele('velo');
   const gar=gareur({scene,mat:mats.solid,auto:v=>inst(auto(v),VEH[v].teinte),VEH});
-  function changer(v){if(!VEH[v])return;if(v!=='pied')gar.retirer();S.saut=S.vy=0;m.p.visible=m.e.visible=false;S.veh=v;S.v=S.st=S.wh=S.whv=S.roll=S.elan=0;ext=vueDe(VEH[v].type);S.camA=null;m=modele(v);document.body.dataset.veh=VEH[v].type}
+  function changer(v){if(!VEH[v])return;if(v!=='pied'&&VEH[v].type!=='bateau')gar.retirer();S.saut=S.vy=0;m.p.visible=m.e.visible=false;S.veh=v;S.v=S.st=S.wh=S.whv=S.roll=S.elan=0;ext=vueDe(VEH[v].type);S.camA=null;m=modele(v);document.body.dataset.veh=VEH[v].type}
   function vue(){ext=!ext;S.camA=null;try{localStorage.setItem(cleVue(VEH[S.veh].type),+ext)}catch{}}
+  const mer=initMer({scene,S,keys,entree,toast,eau:{jaillir:(...a)=>eau.jaillir(...a),rond:(...a)=>eau.rond(...a)},collide:(a,R)=>collide(a,R),changer,son});
   const cacher=()=>{m.p.visible=m.e.visible=false};
   // ----- chocs
   let dernierChoc=-9;const choc=(f,quoi)=>{if(S.veh==='pied'||f<1.6||S.t-dernierChoc<.7)return;dernierChoc=S.t;S.chocs++;if(son)son.choc(Math.min(1,f/9),quoi)};
@@ -70,7 +73,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     if(av>1.5&&S.v>0){const f=V.av+1.4+av*.3,s=Math.sin(S.a),c=Math.cos(S.a),X=S.x+s*f,Z=S.z+c*f,b=V.R+.3,g=!libreMur(X+c*b,Z-s*b,.15),d=!libreMur(X-c*b,Z+s*b,.15);if(g&&!d&&sr>-.12)w-=.75;else if(d&&!g&&sr<.12)w+=.75}
     return w}
   // ----- descendre, laisser son vehicule la, et le reprendre
-  function descendre(){S.nage=0;S.hisse=null;S.hc=undefined;if(S.veh==='pied'||S.mode!=='ride')return false;if(Math.abs(S.v)>1.4){toast('Arrête-toi d’abord','Freine, puis descends.');return false}
+  function descendre(){if(mer.est())return S.mode==='ride'&&mer.descendre();S.nage=0;S.hisse=null;S.hc=undefined;if(S.veh==='pied'||S.mode!=='ride')return false;if(Math.abs(S.v)>1.4){toast('Arrête-toi d’abord','Freine, puis descends.');return false}
     const v=S.veh,V=VEH[v],x=S.x,z=S.z,a=S.a,y=S.y,rx=-S.pitch,rz=-S.roll,L=(V.type==='auto'?.86:.3)+.55;let q=null;for(const[l,f]of[[L,0],[-L,0],[L,-.9],[-L,-.9],[0,-(V.av||.6)-1.6],[0,(V.av||.6)+1.6]]){const X=x+Math.cos(a)*l+Math.sin(a)*f,Z=z-Math.sin(a)*l+Math.cos(a)*f;if(libreMur(X,Z,.32)&&ground(X,Z)>.3){q=[X,Z];break}}
     if(!q){toast('Pas la place de descendre ici','Avance un peu.');return false}changer('pied');[S.x,S.z]=q;S.a=a;S.camA=a;gar.poser(v,x,y,z,a,rx,rz);return true}
   const pres=()=>S.veh==='pied'&&gar.distance(S.x,S.z)<1.5;
@@ -83,7 +86,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   const plouf=f=>{eau.jaillir(S.x,S.z,f);if(son&&son.eau)son.eau(f)};
   // se hisser sur le quai : on monte d'abord, puis on avance
   function hisser(dt){const h=S.hisse;h.t+=dt/1.15;const t=Math.min(1,h.t),a=clamp(t/.72,0,1),b=clamp((t-.55)/.45,0,1),e=k=>k*k*(3-2*k);S.x=lerp(h.x0,h.x1,e(b));S.z=lerp(h.z0,h.z1,e(b));S.y=lerp(h.y0,h.y1,e(a));S.a+=clamp(tour(h.a-S.a),-6*dt,6*dt);S.v=0;S.hc=lerp(S.hc??S.y,S.y,1-Math.exp(-dt*8));if(t>=1){S.hisse=null;S.saut=S.vy=0}}
-  function nager(dt,fx,fz,but){const ox=S.x,oz=S.z;S.v+=clamp(but-S.v,-1.6*dt,2.2*dt);S.x+=fx*S.v*dt;S.z+=fz*S.v*dt;{const a=S.a,v=S.v;collide(0,.4);S.a=a;S.v=v;/* une coque en travers : on la contourne par le bout le plus proche */if(but>0&&(S.x-ox)*fx+(S.z-oz)*fz<v*dt*.5){if(!S.cote)for(const o of obstacles(S.x+fx*.6,S.z+fz*.6,1.2))if(o.hz){const c=Math.cos(o.a),s=Math.sin(o.a),lz=(S.x-o.x)*s+(S.z-o.z)*c,k=(lz<0?-1:1)*(s*fz-c*fx);S.cote=Math.sign(k)||1;break}const k=(S.cote||0)*1.1*dt;S.x+=fz*k;S.z-=fx*k;S.cotet=.5}else if((S.cotet=(S.cotet||0)-dt)<0)S.cote=0}
+  function nager(dt,fx,fz,but){const ox=S.x,oz=S.z;S.v+=clamp(but-S.v,-1.6*dt,2.2*dt);S.x+=fx*S.v*dt;S.z+=fz*S.v*dt;{const a=S.a,v=S.v;mer.pousser(.4);collide(0,.4);S.a=a;S.v=v;/* une coque en travers : on la contourne par le bout le plus proche */if(but>0&&(S.x-ox)*fx+(S.z-oz)*fz<v*dt*.5){if(!S.cote)for(const o of obstacles(S.x+fx*.6,S.z+fz*.6,1.2))if(o.hz){const c=Math.cos(o.a),s=Math.sin(o.a),lz=(S.x-o.x)*s+(S.z-o.z)*c,k=(lz<0?-1:1)*(s*fz-c*fx);S.cote=Math.sign(k)||1;break}const k=(S.cote||0)*1.1*dt;S.x+=fz*k;S.z-=fx*k;S.cotet=.5}else if((S.cotet=(S.cotet||0)-dt)<0)S.cote=0}
     if(presQuai(S.x,S.z)){const b=bord(S.x,S.z);if(b.d>-.5&&appui(b.x+b.s.nx*.3,b.z+b.s.nz*.3)-ground(S.x,S.z)>1){S.x=b.x-b.s.nx*.5;S.z=b.z-b.s.nz*.5;const vise=fx*b.s.nx+fz*b.s.nz;
       if(!astuce&&but>0){astuce=1;toast('Appuie sur Sauter','Tu remontes sur le quai.')}
       if(b.s.i>1&&(keys.Space||entree.frein)&&!S.sautB&&vise>-.5){const d=b.s.i>=MURET.debut?.25:.7,x1=b.x+b.s.nx*d,z1=b.z+b.s.nz*d;S.hisse={t:0,x0:S.x,z0:S.z,y0:S.y,x1,z1,y1:appui(x1,z1)+.03,a:Math.atan2(b.s.nx,b.s.nz)};S.nage=0;S.sautB=1;plouf(.25);return}}}
@@ -116,7 +119,7 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   function bords(ox,oz,dt,V){const B=26,av=Math.abs(S.v);if(S.x<W.x0+B||S.x>W.x1-B||S.z<W.z0+B||S.z>W.z1-B){S.x=clamp(S.x,W.x0+B,W.x1-B);S.z=clamp(S.z,W.z0+B,W.z1-B);S.v*=.8;if(!voisine(S.x+(S.x-(W.x0+W.x1)/2>0?1:-1)*(Math.abs(S.x-(W.x0+W.x1)/2)>(W.x1-W.x0)/2-60?140:0),S.z+(S.z-(W.z0+W.z1)/2>0?1:-1)*(Math.abs(S.z-(W.z0+W.z1)/2)>(W.z1-W.z0)/2-60?140:0),20))toast('Fin de la zone','Cette partie de la carte n’est pas encore ouverte. Fais demi-tour.')}
     if(V.type!=='pied'&&ground(S.x,S.z)<.25){const e=1.2,gx=ground(ox+e,oz)-ground(ox-e,oz),gz=ground(ox,oz+e)-ground(ox,oz-e),l=Math.hypot(gx,gz)||1;S.x=ox+gx/l*.05;S.z=oz+gz/l*.05;S.v*=1-Math.min(1,dt*6);if(av>1)toast('C’est la mer !',{velo:'Le vélo ne flotte pas.',moto:'La moto ne flotte pas.',auto:'La voiture ne flotte pas.'}[V.type])}}
   // ----- un pas de conduite
-  function ride(dt){eau.pas(dt);if(S.fige>0){S.fige-=dt;S.v=0;S.ped=S.ped||0;if(S.veh==='pied'){S.hc=S.y;S.course=0}if(S.camA===null||S.camA===undefined)S.camA=S.a;return}if(S.veh==='pied')return marche(dt);S.nage=0;S.hisse=null;S.hc=undefined;const V=VEH[S.veh],velo=V.type==='velo',voit=V.type==='auto';
+  function ride(dt){eau.pas(dt);if(S.fige>0){S.fige-=dt;S.v=0;S.ped=S.ped||0;if(S.veh==='pied'){S.hc=S.y;S.course=0}if(S.camA===null||S.camA===undefined)S.camA=S.a;return}if(S.veh==='pied')return marche(dt);if(mer.est())return mer.ride(dt);S.nage=0;S.hisse=null;S.hc=undefined;const V=VEH[S.veh],velo=V.type==='velo',voit=V.type==='auto';
     let up=(keys.ArrowUp||keys.KeyW)?1:0,dn=(keys.ArrowDown||keys.KeyS)?1:0,sr=((keys.ArrowRight||keys.KeyD)?1:0)-((keys.ArrowLeft||keys.KeyA)?1:0);const joy=entree.joy;
     if(joy){up=clamp(-joy.dy*1.3+.15,0,1);dn=joy.dy>.55?1:0;sr=Math.sign(joy.dx)*(Math.max(0,Math.abs(joy.dx)-.12)/.88)**(voit?1.5:1)}
     const br=keys.Space||entree.frein,fast=keys.ShiftLeft||keys.ShiftRight,av0=Math.abs(S.v);S.st+=(sr-S.st)*(1-Math.exp(-dt*(voit?(sr?(sr*S.st<0?10:V.dir*lerp(1,.6,Math.min(1,av0/V.sprint))):9):sr?(velo?4.5:3.6):8)));
@@ -147,15 +150,17 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
   const E1=new THREE.Euler(0,0,0,'YXZ'),v3=new THREE.Vector3(),v4=new THREE.Vector3(),M4=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0);
   function poser(){const V=VEH[S.veh],o=ext?m.e:m.p,u=o.userData,s=Math.sin(S.a),c=Math.cos(S.a);m.p.visible=!ext;m.e.visible=ext;let y=S.y,av=0;if(S.wh>0){y+=.52*Math.sin(S.wh);av=-.52*(1-Math.cos(S.wh))}
     if(V.type==='pied'){if(ext){o.position.set(S.x,S.y+(S.saut||0)+.03,S.z);o.rotation.set(0,S.a,0);if(S.nage||S.hisse){const k=S.nage?(S.nagek||0)*(S.nagek||0)*(3-2*(S.nagek||0)):0,p=u.nage(S.ped,k,S.course||0,S.t,S.hisse?S.hisse.t:-1);/* le corps s'allonge autour des hanches */const y0=.93*(1-Math.cos(p));o.rotation.set(p,S.a,0,'YXZ');o.position.set(S.x-s*.93*Math.sin(p),S.y+y0+k*.33,S.z-c*.93*Math.sin(p))}else u.pose(S.ped,Math.min(S.v,9),S.course||0,S.saut||0,S.t)}return}
+    if(V.type==='bateau')return mer.poser(o);
     o.position.set(S.x+s*av,y-(!ext?0:V.type==='auto'?.02:-.012),S.z+c*av);const t=V.type;o.rotation.set(-S.pitch-S.wh,S.a,S.roll*(t==='velo'?.8:t==='moto'?1:-1),'YXZ');
     if(t==='velo'&&!ext){u.bar.rotation.y=-S.st*.38;u.w.children[0].rotation.set(0,Math.PI/2,0);u.w.rotation.x=S.wheel}
     else if(ext&&t!=='auto'){u.bar.rotation.y=-S.st*(t==='velo'?.42:.3);u.wf.rotation.x=u.wr.rotation.x=S.wheel;if(u.pied)u.pied(S.ped,-S.st*(t==='velo'?.42:.3))}
     else if(t==='moto'){u.bar.rotation.y=-S.st*.22;u.w.children[0].rotation.set(0,0,0);u.w.rotation.x=S.wheel;u.aig.rotation.set(-.95,0,0);u.aig.rotateY(2.2-Math.abs(S.v)/V.top*4.4)}
     else if(t==='auto'&&!ext){u.volant.rotation.z=S.st*1.5;u.aig.rotation.set(-.35,0,2.1-Math.abs(S.v)/V.top*4.2)}}
   function camera(p,q,dedans){const V=VEH[S.veh],s=Math.sin(S.a),c=Math.cos(S.a),av=Math.abs(S.v);
-    if(ext&&!dedans){const[D,H]=V.cam||[3.5,1.7];if(S.camA===null||S.camA===undefined)S.camA=S.a;if(V.type!=='pied')S.camA+=Math.atan2(Math.sin(S.a-S.camA),Math.cos(S.a-S.camA))*.09;const a=S.camA+S.lx,hx=S.x,hz=S.z,hy=V.type==='pied'?(S.hc??S.y)+1.32:S.y+(V.type==='auto'?1.1:1.25);let d=D*(1+av*.012);const dy=H-1.2-S.ly*D*.8,mouille=V.type==='pied'&&!S.hisse&&ground(hx,hz)<PROF;let mur=0,haut=0;
+    if(ext&&!dedans){const[D,H]=V.cam||[3.5,1.7];if(S.camA===null||S.camA===undefined)S.camA=S.a;if(V.type!=='pied')S.camA+=Math.atan2(Math.sin(S.a-S.camA),Math.cos(S.a-S.camA))*.09;const a=S.camA+S.lx,hx=S.x,hz=S.z,hy=V.type==='pied'?(S.hc??S.y)+1.32:V.type==='bateau'?S.y*.4+1.2:S.y+(V.type==='auto'?1.1:1.25);let d=D*(1+av*.012);const dy=H-1.2-S.ly*D*.8,mouille=V.type==='pied'&&!S.hisse&&ground(hx,hz)<PROF;let mur=0,haut=0;
       for(let t=.6;t<=d;t+=.35){const X=hx-Math.sin(a)*t,Z=hz-Math.cos(a)*t;let ds=false;if(mouille&&!mur&&presQuai(X,Z)&&bord(X,Z).d>-.1){/* le quai entre la camera et le nageur : on regarde d'en haut, comme un ami reste sur le muret */mur=t;d=Math.min(d,t+1.3);haut=Math.min(6.5,(appui(X+(X-hx)*.3,Z+(Z-hz)*.3)+.35-hy)*d/t+1)}for(const b of buildings.near(X,Z,1))if(!b.bas&&inPoly(b,X,Z)){ds=true;break}if(ds){d=Math.max(.9,t-.5);break}}
       S.camD=S.camD===undefined?d:d<S.camD?d:lerp(S.camD,d,.06);d=S.camD;const colle=clamp(1-d/D,0,1);S.camU=lerp(S.camU||0,haut,haut>(S.camU||0)?.22:.08);const k1=clamp(S.camU/3,0,1);p.set(hx-Math.sin(a)*d,hy+Math.max(S.camU,dy*d/D+.25+colle*D*.75*(1-k1)),hz-Math.cos(a)*d);/* mur derriere : on passe au-dessus */const g=Math.max(ground(p.x,p.z),0)+.45;if(p.y<g)p.y=g;v3.set(hx+Math.sin(a)*1.5*(1-k1*.7),hy-.05-k1*.3,hz+Math.cos(a)*1.5*(1-k1*.7));M4.lookAt(p,v3,UP);q.setFromRotationMatrix(M4);return}
+    if(V.type==='bateau'){mer.oeil(p,E1);q.setFromEuler(E1);return}
     if(V.type==='auto'){const e=(m.p.userData.oeil)||[.36,1.2,.1];const sec=S.off?Math.sin(S.dist*4)*.008*Math.min(1,av/5):0;p.set(S.x+c*e[0]+s*e[2],S.y+e[1]+sec-e[0]*Math.sin(S.roll),S.z-s*e[0]+c*e[2]);E1.set(S.pitch*.9-.07+S.ly*.8,S.a+Math.PI+S.lx,S.roll*.8);q.setFromEuler(E1);return}
     if(V.type==='pied'){const m=Math.min(1,av/1.5),a=dedans?S.a:S.camA??S.a,b=Math.cos(2*(S.ped-lerp(1.8,2.32,S.course||0)))*lerp(.019,.03,S.course||0)*m;p.set(S.x,S.y+1.62+(S.saut||0)+b,S.z);E1.set(-.06+S.ly,a+Math.PI+S.lx,Math.sin(S.ped)*.004*m);q.setFromEuler(E1);return}
     const vb=V.type==='velo'?Math.sin(S.ped*2)*.008*clamp(S.v/5,0,1):Math.sin(S.t*70)*.0008,rough=S.off?Math.sin(S.dist*7)*.006:0;let ey=1.63+(V.type==='moto'?-.08:0)+vb+rough,ez=-.12;
@@ -163,4 +168,4 @@ export function initConduite({S,keys,entree,toast,scene,traffic,makeBike,son}){
     p.set(S.x+s*ez,S.y+ey,S.z+c*ez);const l=V.type==='moto'?S.roll*.18:0;p.x-=c*l;p.z+=s*l;
     E1.set(S.pitch*.8-(V.type==='moto'?.13:.17)+S.ly+S.wh*.55,S.a+Math.PI+S.lx,-S.roll*(V.type==='moto'?.62:.75)+(V.type==='velo'?Math.sin(S.ped)*.004:0));q.setFromEuler(E1)}
   document.body.dataset.veh='velo';
-  return{descendre,monter,pres,suivre,gar,ride,poser,camera,changer,cacher,vue,modele,get ext(){return ext},set ext(v){if(v!==ext)vue()},meshes:()=>[m.p,m.e],mouille(f){FXmouille=f},get record(){return rec}}}
+  return{mer,descendre,monter,pres,suivre,gar,ride,poser,camera,changer,cacher,vue,modele,get ext(){return ext},set ext(v){if(v!==ext)vue()},meshes:()=>[m.p,m.e],mouille(f){FXmouille=f},get record(){return rec}}}

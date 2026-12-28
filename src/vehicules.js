@@ -106,9 +106,9 @@ function roue(K,x,z,r,l,type,s){K.piece(Cy(r,r,l,20),PNEU,T(x,r,z,0,0,P2));const
 const tige=(K,a,b,r,col,code=.99,r2=r,n=8)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length();const m=new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()),new THREE.Vector3(1,1,1));return K.piece(Cy(r2,r,l,n),col,m,code)};
 const os=(K,a,b,r,col)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length();return K.piece(new THREE.CapsuleGeometry(r,l,4,9),col,new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()),new THREE.Vector3(1,1,1)))},JEAN='#2b3a55';
 // le conducteur : le meme corps que le joueur a pied, les mains au guidon et les pieds sur les pedales
-function pilote(mats,casque,bassin,reglage){const m=personne(joueur(casque),mats.gens,mats.gensOmbre),o=vide();m.position.set(0,bassin[0]-HA,bassin[1]);const R=(x,y,z)=>[x,y-bassin[0],z-bassin[1]];return{m,poser(a,st=0){assis(o,reglage(R,a,st));m.poser(o)}}}
+export function pilote(mats,casque,bassin,reglage){const m=personne(joueur(casque),mats.gens,mats.gensOmbre),o=vide();m.position.set(0,bassin[0]-HA,bassin[1]);const R=(x,y,z)=>[x,y-bassin[0],z-bassin[1]];return{m,poser(a,st=0){assis(o,reglage(R,a,st));m.poser(o)}}}
 // poignee qui tourne avec le guidon : axe en z0
-const poignee=(s,x,y,z,z0,st)=>[s*x*Math.cos(st)+(z-z0)*Math.sin(st),y,z0+(z-z0)*Math.cos(st)-s*x*Math.sin(st)];
+export const poignee=(s,x,y,z,z0,st)=>[s*x*Math.cos(st)+(z-z0)*Math.sin(st),y,z0+(z-z0)*Math.cos(st)-s*x*Math.sin(st)];
 function roueFil(r,ep,col,n=16,jante=CH){const F=new Kit;F.piece(new THREE.TorusGeometry(r-ep,ep,8,30),col,T(0,0,0,0,P2));F.piece(new THREE.TorusGeometry(r-ep*2.1,ep*.45,6,30),jante,T(0,0,0,0,P2),M.chrome);for(let i=0;i<n;i++)F.piece(Bx(.004,(r-ep*2)*2,.004),CH,T(0,0,0,i*Math.PI/n),M.chrome);F.piece(Cy(.03,.03,.09,8),CH,T(0,0,0,0,0,P2),M.chrome);return F}
 // renvoie un groupe : corps, guidon qui tourne, roues qui tournent, jambes du cycliste
 export function veloExt(mat,mats=null){const g=new THREE.Group(),me=K=>{const m=new THREE.Mesh(K.geo(),mat);m.castShadow=true;return m},r=.335,zr=-.52,zf=.58,G='#1f7a4d',K=new Kit;

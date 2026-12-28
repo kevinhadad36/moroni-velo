@@ -42,7 +42,7 @@ export function initMoteur({c,snd,S,bruit,place,sortie,ext}){
     const plein=up>.6&&a>.45,haut=plein?.91:.5+.2*up,bas=plein?.4:.3,min=P.pas+.22;
     if(T.ch<=0&&T.dern>min&&!arr){if(T.rap<n&&roue(T.rap)>haut*P.max&&roue(T.rap+1)>.3*P.max){T.rap++;T.ch=P.pas;T.sens=1;T.dern=0;if(P.purge&&T.g>.6)dire({purge:P.purge*T.g})}
       else if(T.rap>0&&roue(T.rap)<bas*P.max&&roue(T.rap-1)<haut*.93*P.max){/* gros freinage : on saute les rapports devenus trop longs */do T.rap--;while(T.rap>0&&roue(T.rap)<bas*.8*P.max);T.ch=P.pas*.9;T.sens=-1;T.dern=0}}
-    cible=Math.max(P.ral,roue(T.rap));if(T.rap===0)cible=Math.max(cible,P.ral+g*(.36*P.max-P.ral));cible=Math.min(cible,P.max*1.01);
+    cible=Math.max(P.ral,roue(T.rap));if(T.rap===0)cible=Math.max(cible,P.ral+g*((P.glis||.36)*P.max-P.ral));cible=Math.min(cible,P.max*1.01);
     k=26;if(T.ch>0){T.ch-=dt;k=2.6/P.pas;g=T.sens>0?0:Math.max(g,.6)}
     T.r=lerp(T.r,cible,1-Math.exp(-dt*k));S.passe=T.ch>0&&T.sens>0?T.ch:0;return g}
   function update(dt,on){t+=dt;const n=c.currentTime,P=SONS[S.veh];
@@ -54,7 +54,7 @@ export function initMoteur({c,snd,S,bruit,place,sortie,ext}){
     dire({r:Math.max(200,T.r),g:T.g,v:Math.abs(S.v),sif:(S.v<-.2?1:(P.sif||.06))*clamp(Math.abs(S.v)/6,0,1),dem:T.dem>.55?1:0});
     if(secours&&secours.j){secours.j.r.setTargetAtTime(clamp(T.r/(P.max*.5),.15,2.2),n,.03);secours.j.g.setTargetAtTime(.3+.7*T.g,n,.05)}
     // dehors : l'echappement devant ; dedans : etouffe, plus grave, et on entend l'air aspire
-    const E=ext(),moto=V.type==='moto',k=E||moto;fE.frequency.setTargetAtTime(k?9000:900,n,.08);gE.gain.setTargetAtTime(k?0:7,n,.08);pE.gain.setTargetAtTime(k?5:1,n,.08);eE.gain.setTargetAtTime(k?1:.85,n,.08);eA.gain.setTargetAtTime(E?.75:1.05,n,.08);fA.frequency.setTargetAtTime(k?7000:2600,n,.08);
+    const E=ext(),moto=V.type!=='auto',k=E||moto;fE.frequency.setTargetAtTime(k?9000:900,n,.08);gE.gain.setTargetAtTime(k?0:7,n,.08);pE.gain.setTargetAtTime(k?5:1,n,.08);eE.gain.setTargetAtTime(k?1:.85,n,.08);eA.gain.setTargetAtTime(E?.75:1.05,n,.08);fA.frequency.setTargetAtTime(k?7000:2600,n,.08);
     // les murs autour renvoient le son
     if(t-te>.25){te=t;let m=0;for(let i=0;i<8;i++){const A=i*.785;for(const d of[6,11])if(occAt(S.x+Math.sin(A)*d,S.z+Math.cos(A)*d)&1){m++;break}}mur=m/8}for(const e of echo)e.setTargetAtTime(mur*(k?.42:.12),n,.3);
     gl=lerp(gl,S.glisse||0,1-Math.exp(-dt*(S.glisse>gl?16:9)));cri.gain.setTargetAtTime(gl*(E?.62:.4),n,.03);const f=(moto?1080:820)+190*gl+Math.abs(S.v)*7;for(const q of fp)q.f.setTargetAtTime(f*q.m*(1+(Math.random()-.5)*.045),n,.025)}

@@ -59,7 +59,10 @@ export const SONS={
   mina:{cyl:Q4,tub:[.42,.45,.47,.43],ligne:1.45,adm:235,ral:950,max:7600,sil:6200,rage:2.1,fuite:0.2,coupe:480,bouffee:.0006,air:1,meca:.4,vol:1,jeu:.09,souffle:.42,turbo:.55,purge:.75,petard:.85,rap:[7.4,12.6,18,23.6,30.5],pas:.13,mont:8,desc:4.4},
   kapu:{cyl:Q4,tub:[.4,.41,.42,.4],ligne:2.4,retour:.36,adm:150,ral:760,max:6000,sil:2100,rage:.9,fuite:0.06,coupe:260,bouffee:.001,air:.42,meca:.25,vol:1,jeu:.06,inegal:.04,rap:[6.6,11.4,16.6,22,29],pas:.28,mont:4.6,desc:2.8},
   ravi:{cyl:Q4,tub:[.3,.62,.34,.7],ligne:1.75,adm:165,ral:850,max:6200,sil:3900,rage:1.6,fuite:0.13,coupe:400,bouffee:.0008,air:.75,meca:.4,vol:1,jeu:.13,inegal:.16,souffle:.4,petard:.18,rap:[6,10.4,15.4,20.8,27],pas:.2,mont:5.4,desc:3.2,pignon:58,sif:.25},
-  mbeba:{cyl:Q4,tub:[.45,.52,.5,.47],ligne:2.7,adm:120,ral:780,max:4300,sil:2700,rage:1.5,fuite:0.09,coupe:260,bouffee:.001,air:.5,meca:.38,vol:1,jeu:.08,inegal:.09,diesel:1,clac:[1250,2100,3300],turbo:1,purge:.3,rap:[4.8,8.8,13.4,18.6,25],pas:.3,mont:3.6,desc:2.4,pignon:52,sif:.35}};
+  mbeba:{cyl:Q4,tub:[.45,.52,.5,.47],ligne:2.7,adm:120,ral:780,max:4300,sil:2700,rage:1.5,fuite:0.09,coupe:260,bouffee:.001,air:.5,meca:.38,vol:1,jeu:.08,inegal:.09,diesel:1,clac:[1250,2100,3300],turbo:1,purge:.3,rap:[4.8,8.8,13.4,18.6,25],pas:.3,mont:3.6,desc:2.4,pignon:52,sif:.35},
+  // hors-bord : deux cylindres, echappement dans l'eau, donc sourd ; pas de boite, l'helice patine (glis)
+  barque:{cyl:[0,.5],tub:[.5,.54],ligne:1.1,adm:190,ral:900,max:5600,sil:1500,rage:1.3,fuite:.1,coupe:260,bouffee:.0011,air:.35,meca:.5,vol:1,jeu:.14,inegal:.1,souffle:.3,rap:[12],pas:.2,mont:5,desc:3,glis:.72},
+  jet:{cyl:[0,1/3,2/3],tub:[.36,.38,.4],ligne:.9,adm:240,ral:1300,max:7800,sil:3600,rage:1.7,fuite:.15,coupe:330,bouffee:.0008,air:.8,meca:.35,vol:1.05,jeu:.09,souffle:.4,rap:[22.5],pas:.12,mont:9,desc:5,glis:.8}};
 // les voitures de la rue : deux moteurs fatigues, enregistres en boucle au demarrage puis joues plus ou moins vite
 export const RUE=[
   {cyl:Q4,tub:[.4,.43,.47,.41],ligne:2.2,adm:150,ral:800,max:6000,sil:1500,rage:1.4,fuite:.08,air:.35,meca:.6,vol:1,jeu:.16,inegal:.14},

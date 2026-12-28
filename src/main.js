@@ -66,7 +66,7 @@ function controls(){
 // descendre de son vehicule ou y remonter
 function pied(){if(S.mode!=='ride'||ferme)return;if(S.veh==='pied'){if(!cond.monter())toast('Ton véhicule est plus loin','Rapproche-toi, ou choisis-en un dans « Travail ».')}else if(garage.essai)toast('Finis d’abord l’examen','');else if(cond.descendre()&&!vuPied){vuPied=1;toast('Tu es à pied',matchMedia('(pointer:coarse)').matches?'Pousse à fond pour courir. Rapproche-toi pour remonter.':'Maj pour courir, Espace pour sauter, F pour remonter.')}traffic.gare=cond.gar.g}
 let vuPied=0;
-const klaxonner=()=>{if(S.mode!=='ride'||S.veh==='pied')return;if(S.veh==='velo')sons.sonnette();else sons.klaxon(S.x,S.z,S.veh==='moto'?2:0,2,.8);voix.klaxon();const fx=Math.sin(S.a),fz=Math.cos(S.a);for(const p of traffic.ppl)if(p.R){const dx=p.x-S.x,dz=p.z-S.z,f=dx*fx+dz*fz,l=dx*fz-dz*fx;if(f>0&&f<14&&Math.abs(l)<2.2){const q=Math.sign(l||1);p.fuite=1.3;p.fu=[fz*q,-fx*q]}}};
+const klaxonner=()=>{if(S.mode!=='ride'||S.veh==='pied'||cond.mer.est())return;if(S.veh==='velo')sons.sonnette();else sons.klaxon(S.x,S.z,S.veh==='moto'?2:0,2,.8);voix.klaxon();const fx=Math.sin(S.a),fz=Math.cos(S.a);for(const p of traffic.ppl)if(p.R){const dx=p.x-S.x,dz=p.z-S.z,f=dx*fx+dz*fz,l=dx*fz-dz*fx;if(f>0&&f<14&&Math.abs(l)<2.2){const q=Math.sign(l||1);p.fuite=1.3;p.fu=[fz*q,-fx*q]}}};
 let hinted=0;const hint=()=>{if(S.mode==='ride'&&!hinted){hinted=1;setTimeout(()=>$('#help').classList.add('off'),3500)}};
 // ---------- son : vent, mer, pneus. Que du bruit naturel, aucune musique
 const snd={on:true};
@@ -76,7 +76,7 @@ let seaD=0;
 function sound(t){if(!snd.wind)return;const n=snd.c.currentTime,m=snd.on&&S.mode==='ride'?1:0,v=Math.abs(S.v);/* en vehicule a moteur, le vent reste derriere le moteur */snd.wind.g.setTargetAtTime(m*(.015+(S.veh==='velo'?v*v*.0022:Math.min(.3,v*v*.0006))),n,.2);snd.wind.f.setTargetAtTime(300+v*45,n,.2);snd.tyre.g.setTargetAtTime(m*v*(S.veh==='velo'?.007:S.veh==='pied'?0:.0022)*(S.off?2.6:1),n,.1);snd.pluie.g.setTargetAtTime(m*FXU.pluie.value*.16,n,.6);snd.sea.g.setTargetAtTime(m*(.03+.42*seaD*(.62+.38*Math.sin(t*.7))),n,.3)}
 // ---------- vols
 const P0=new THREE.Vector3(),P1=new THREE.Vector3(),Q0=new THREE.Quaternion(),Q1=new THREE.Quaternion();let fly=null;
-function flyTo(x,z,a,dur,arc=0){S.x=x;S.z=z;S.a=a;S.v=S.st=S.lx=S.ly=S.roll=S.pitch=0;S.wh=S.whv=0;S.camA=null;S.y=ground(x,z)+.17;fly={t:0,dur,arc,p:camera.position.clone(),q:camera.quaternion.clone()};S.mode='fly';cond.cacher();document.body.classList.remove('riding')}
+function flyTo(x,z,a,dur,arc=0){cond.mer.rentrer();S.x=x;S.z=z;S.a=a;S.v=S.st=S.lx=S.ly=S.roll=S.pitch=0;S.wh=S.whv=0;S.camA=null;S.y=ground(x,z)+.17;fly={t:0,dur,arc,p:camera.position.clone(),q:camera.quaternion.clone()};S.mode='fly';cond.cacher();document.body.classList.remove('riding')}
 function flight(dt){fly.t+=Math.min(dt,.05);const t=clamp(fly.t/fly.dur,0,1),e=t*t*t*(t*(t*6-15)+10);cond.camera(P1,Q1,true);const h=smooth(0,.86,t),y0=fly.p.y,y=P1.y+(y0-P1.y)*Math.pow(1-e,1.35)+Math.sin(t*Math.PI)**2*fly.arc;camera.position.set(lerp(fly.p.x,P1.x,h),y,lerp(fly.p.z,P1.z,h));
   const gy=ground(camera.position.x,camera.position.z)+lerp(14,1.4,smooth(.8,1,t));if(camera.position.y<gy)camera.position.y=gy;
   P0.set(S.x+Math.sin(S.a)*14,S.y+1.2,S.z+Math.cos(S.a)*14);const m=new THREE.Matrix4().lookAt(camera.position,P0,camera.up);Q0.setFromRotationMatrix(m);if(camera.position.distanceTo(P0)<6)Q0.copy(Q1);const w=smooth(0,.35,t);camera.quaternion.copy(fly.q).slerp(Q0,w).slerp(Q1,smooth(.72,1,t));
@@ -143,7 +143,7 @@ function tick(dt){
   if(S.mode==='load'){intro+=dt;const k=1-Math.exp(-intro*.03);camera.position.copy(cam0).lerp(P0.set(-900,760,620),k);camera.lookAt(look0)}
   else if(S.mode==='fly')flight(dt);
   if(S.mode==='ride'){const n=Math.ceil(dt/.02);for(let i=0;i<n;i++)cond.ride(dt/n);cond.poser();cond.camera(camera.position,camera.quaternion);hud(dt)}
-  if(eco){eco.update(dt,S.t);garage.update(dt,S.t);sons.update(dt);voix.update(dt)}
+  if(cond)cond.mer.image(dt);if(eco){eco.update(dt,S.t);garage.update(dt,S.t);sons.update(dt);voix.update(dt)}
   const h=camera.position.y-Math.max(0,ground(camera.position.x,camera.position.z)),nr=S.mode==='ride'?.12:clamp(h*.05,.3,20);if(Math.abs(camera.near-nr)>nr*.1){camera.near=nr;camera.updateProjectionMatrix()}
   sky.position.copy(camera.position);sea.position.x=camera.position.x;sea.position.z=camera.position.z;
   if(S.mode!=='load'){const low=S.mode==='ride'||(fly&&fly.t/fly.dur>.45);updateVegetation(S.x,S.z,TIERS[tier].R,low);if(low)updatePools(S.x,S.z);traffic.update(dt,S.x,S.z,S.t,S,S.mode==='fly'&&fly.t<.1);props.wires.visible=h<120;if(S.mode==='ride'){const lim=[9000,7000,6000,5000,4000,3000][tier];for(const m of far)m.visible=m.boundingSphere.center.distanceTo(camera.position)<lim;const lb=[9000,6000,4200,3000,2300,1800][tier];for(const m of villes){const b=m.geometry.boundingSphere;m.visible=b.center.distanceTo(camera.position)-b.radius<(m.userData.det?260:lb)}}else{for(const m of far)m.visible=true;for(const m of villes)m.visible=!m.userData.det||h<250}props.boats.position.y=Math.sin(S.t*1.1)*.08;props.dhows.position.y=Math.sin(S.t*.8)*.12}
